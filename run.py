@@ -23,10 +23,23 @@ def color(tid):
     return tuple(int(c) for c in rng.integers(64, 256, 3))
 
 
+def dashed_rect(img, p1, p2, c, dash=6):
+    (x1, y1), (x2, y2) = p1, p2
+    for a, b in (((x1, y1), (x2, y1)), ((x2, y1), (x2, y2)), ((x2, y2), (x1, y2)), ((x1, y2), (x1, y1))):
+        n = max(int(np.hypot(b[0] - a[0], b[1] - a[1]) // dash), 1)
+        for k in range(0, n, 2):
+            s, e = k / n, min(k + 1, n) / n
+            cv2.line(img, (int(a[0] + (b[0] - a[0]) * s), int(a[1] + (b[1] - a[1]) * s)),
+                     (int(a[0] + (b[0] - a[0]) * e), int(a[1] + (b[1] - a[1]) * e)), c, 2)
+
+
 def draw(frame, tracks, fps_text):
-    for tid, (x1, y1, x2, y2), _, cls in tracks:
+    for tid, (x1, y1, x2, y2), score, cls in tracks:
         c = color(tid)
-        cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), c, 2)
+        if score == 0:   # no detection this frame (gap filled or hidden behind a car): an estimate, drawn dashed
+            dashed_rect(frame, (int(x1), int(y1)), (int(x2), int(y2)), c)
+        else:
+            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), c, 2)
         cv2.putText(frame, f"{tid}", (int(x1), int(y1) - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, c, 2, cv2.LINE_AA)
     cv2.putText(frame, fps_text, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2, cv2.LINE_AA)
     return frame

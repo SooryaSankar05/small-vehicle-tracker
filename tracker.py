@@ -317,6 +317,7 @@ class Tracker:
                     box = t.log[a][0] + (f - a) / (b - a) * (t.log[b][0] - t.log[a][0])
                 elif not hidden:
                     continue
+                score = 0.0                      # no detection this frame: interpolated or hidden (drawn dashed)
             out.append((t.id, box, score, cls))
         return out
 
