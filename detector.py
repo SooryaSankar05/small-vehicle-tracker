@@ -62,7 +62,8 @@ class Detector:
         return bikes[inside.max(1).values < self.max_inside]
 
     def __call__(self, frame: np.ndarray) -> np.ndarray:
-        """BGR frame -> (N, 6) array [x1, y1, x2, y2, score, cls]. With an ensemble, cls is each model's own id."""
+        """BGR frame -> (N, 6) array [x1, y1, x2, y2, score, cls]. With an ensemble, cls is each model's own id.
+        With max_inside set, detected vehicles are appended with cls -1."""
         if self.mode != "tiled":
             det, merge = self._predict([frame], 640 if self.mode == "full640" else 1280)[0], len(self.models) > 1
         else:
@@ -77,4 +78,9 @@ class Detector:
         bikes, cars = det[det[:, 6] == 0, :6], det[det[:, 6] == 1, :6]
         if merge and len(bikes):
             bikes = bikes[nms(bikes[:, :4], bikes[:, 4], self.nms_iou)]
-        return self._drop_inside_vehicles(bikes, cars).cpu().numpy()
+        bikes = self._drop_inside_vehicles(bikes, cars)
+        if self.max_inside is not None:   # street mode: also return the vehicles, cls -1, as occluders for the tracker
+            cars = cars[cars[:, 4] >= self.vehicle_conf].clone()
+            cars[:, 5] = -1
+            bikes = torch.cat([bikes, cars])
+        return bikes.cpu().numpy()

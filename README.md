@@ -30,6 +30,8 @@ Any resolution and frame rate works: frames above 720p are downscaled, and highe
 to ~10 FPS. There is no limit on the number of bikes. The default detector is tuned for high, drone-like views.
 `--street` adapts it to **street-level or CCTV footage**:
 - **It adds the stock COCO model as a second detector.** On a 1080p CCTV clip, the bikes found rose from 12 to 39.
+- **A bike that disappears behind a detected car stays boxed at its predicted position** for up to 1.5 s, and keeps
+  its ID if it reappears. On the CCTV clip this added 10 % more bike boxes.
 - **It drops any "bike" that lies ≥ 60 % inside a detected car.** On a dusk motorway clip, this removed all 6
   car-headlight false tracks and kept all 5 real motorbikes.
 

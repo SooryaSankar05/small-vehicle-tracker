@@ -85,6 +85,31 @@ def frames_gt(frames):
     return np.array([g for *_, gts in frames for g in gts], float)
 
 
+def test_bike_hidden_behind_a_car_keeps_its_box_and_id():
+    """Bike A loses its detections for 10 frames (> the 3-frame gap filling) while a car covers it."""
+    hidden = range(15, 25)
+    frames = []
+    for f, (dets, M, gt) in enumerate(scene()):
+        if f in hidden:
+            dets = dets[np.abs((dets[:, 1] + dets[:, 3]) / 2 - 300) > 6]        # drop bike A (y=300), keep B (y=312)
+        frames.append((dets, M, gt))
+    car = np.array([[100 + 36 * 15 - 40, 270, 100 + 36 * 24 + 40, 330]], float)
+
+    def track(occluders):
+        t, rows = Tracker(association="mahalanobis"), []
+        for f, (dets, M, _) in enumerate(frames):
+            out_f, outs = t.step(dets, M, occluders=occluders if f in hidden else None)
+            rows += [(out_f, tid, box) for tid, box, _, _ in outs]
+        rows += [(f, tid, box) for f, outs in t.flush() for tid, box, _, _ in outs]
+        a = [(f, tid) for f, tid, box in rows if abs((box[1] + box[3]) / 2 - 300) < 5]    # bike A, not B (y=312)
+        return {f for f, _ in a}, {tid for _, tid in a}
+
+    shown, ids = track(car)
+    assert all(f + 1 in shown for f in hidden) and len(ids) == 1, "hidden bike should keep its box and its ID"
+    shown, _ = track(None)
+    assert not any(f + 1 in shown for f in range(17, 23)), "without the occluder the long gap is not filled"
+
+
 def test_iou_association_fails_on_very_fast_targets():
     """IoU's known limit: at > 1 box-size per frame boxes never overlap, so it cannot confirm (Mahalanobis can)."""
     pred, gt = run(scene(), association="iou")

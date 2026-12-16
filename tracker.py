@@ -38,6 +38,8 @@ class Params:
     min_age_moving: int = 5
     sustain_frac: float = 0.35   # each half of the window must move >= this x threshold, same direction (0 = off)
     recover_dist: float = 1.0    # stage-3 recovery radius, in box sizes (0 = off)
+    occl_frac: float = 0.3       # a lost track whose prediction is >= this much behind an occluder (a detected car)
+                                 # is shown at its predicted position while it coasts
     all_tracks: bool = False    # True: output every confirmed two-wheeler, parked ones included (run.py --all-bikes)
     max_gap: int = 3             # detection gaps up to this long are filled by interpolation; output is delayed by
                                  # this many frames (0.3 s) so the detection that closes the gap has been seen
@@ -170,8 +172,9 @@ class Tracker:
         return pairs, [i for i in range(cost.shape[0]) if i not in mr], [j for j in range(cost.shape[1]) if j not in mc]
 
     # ---------- main step ----------
-    def step(self, dets: np.ndarray, camera_motion: np.ndarray = None):
-        """dets: (N, 6) [x1, y1, x2, y2, score, cls].
+    def step(self, dets: np.ndarray, camera_motion: np.ndarray = None, occluders: np.ndarray = None):
+        """dets: (N, 6) [x1, y1, x2, y2, score, cls]. occluders: optional (K, 4) xyxy boxes of vehicles that can hide a
+        bike (run.py --street); a bike lost behind one keeps being shown at its prediction until it reappears.
         Returns (frame, [(id, xyxy, score, cls), ...]) for frame `current - max_gap` (< 1 means nothing yet)."""
         self.frame += 1
         M = np.eye(3) if camera_motion is None else camera_motion
@@ -250,26 +253,30 @@ class Tracker:
                 t.moving = np.linalg.norm(pts[-1] - pts[0]) > thr and (self.p.sustain_frac == 0 or sustained)
             if t.since is None and t.confirmed and (t.moving or self.p.all_tracks):
                 t.since = self.frame
-            t.log[self.frame] = (t.xyxy(), t.score, t.cls, t.misses == 0)
+            hidden = (occluders is not None and len(occluders) > 0 and t.confirmed and t.misses > 0
+                      and inside_frac(t.xyxy(), occluders) >= self.p.occl_frac)
+            t.log[self.frame] = (t.xyxy(), t.score, t.cls, t.misses == 0, hidden)
             t.log.pop(self.frame - 2 * self.p.max_gap - 2, None)
         f = self.frame - self.p.max_gap
         return f, self._emit(f) if f >= 1 else []
 
     def _emit(self, f):
         """Boxes for frame f of every track that is (by now) confirmed and moving. A frame without a detection is
-        output only if real detections on both sides close the gap within max_gap: interpolated, never extrapolated."""
+        output only if real detections on both sides close the gap within max_gap: interpolated, never extrapolated -
+        or if the bike is hidden behind an occluder, at its predicted position."""
         out = []
         for t in self.tracks + [t for t, _ in self.dead]:
             if t.since is None or f < t.since or f not in t.log:
                 continue
-            box, score, cls, detected = t.log[f]
+            box, score, cls, detected, hidden = t.log[f]
             if not detected:
                 seen = lambda g: g in t.log and t.log[g][3]
                 a = next((g for g in range(f - 1, f - self.p.max_gap - 1, -1) if seen(g)), None)
                 b = next((g for g in range(f + 1, f + self.p.max_gap + 1) if seen(g)), None)
-                if a is None or b is None or b - a - 1 > self.p.max_gap:
+                if a is not None and b is not None and b - a - 1 <= self.p.max_gap:
+                    box = t.log[a][0] + (f - a) / (b - a) * (t.log[b][0] - t.log[a][0])
+                elif not hidden:
                     continue
-                box = t.log[a][0] + (f - a) / (b - a) * (t.log[b][0] - t.log[a][0])
             out.append((t.id, box, score, cls))
         return out
 
@@ -280,6 +287,12 @@ class Tracker:
 
 def cxcywh_to_xyxy(b):
     return np.c_[b[:, 0] - b[:, 2] / 2, b[:, 1] - b[:, 3] / 2, b[:, 0] + b[:, 2] / 2, b[:, 1] + b[:, 3] / 2]
+
+
+def inside_frac(box, others):
+    """Largest fraction of xyxy `box` covered by any of the (K, 4) xyxy `others`."""
+    wh = np.clip(np.minimum(box[2:], others[:, 2:4]) - np.maximum(box[:2], others[:, :2]), 0, None)
+    return float(wh.prod(1).max() / max(np.prod(box[2:] - box[:2]), 1.0))
 
 
 def box_iou(a, b):

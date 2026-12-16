@@ -104,7 +104,8 @@ def main():
         t2 = time.perf_counter()
         M = np.eye(3) if args.no_cmc else cmc(frame, dets)
         t3 = time.perf_counter()
-        f_out, tracks = tracker.step(dets, M)
+        # cls -1 rows are vehicles (--street): masked out of CMC above, used as occluders by the tracker
+        f_out, tracks = tracker.step(dets[dets[:, 5] >= 0], M, occluders=dets[dets[:, 5] < 0, :4])
         t4 = time.perf_counter()
         for k, v in zip(timing, (t1 - t0, t2 - t1, t3 - t2, t4 - t3)):
             timing[k].append(v)
