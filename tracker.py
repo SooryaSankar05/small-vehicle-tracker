@@ -37,6 +37,7 @@ class Params:
     move_min_px: float = 12.0
     min_age_moving: int = 5
     sustain_frac: float = 0.35   # each half of the window must move >= this x threshold, same direction (0 = off)
+    all_tracks: bool = False     # True: output every confirmed two-wheeler, parked ones included (run.py --all-bikes)
     max_gap: int = 3             # detection gaps up to this long are filled by interpolation; output is delayed by
                                  # this many frames (0.3 s) so the detection that closes the gap has been seen
 
@@ -232,7 +233,7 @@ class Tracker:
                 d1, d2 = pts[len(pts) // 2] - pts[0], pts[-1] - pts[len(pts) // 2]
                 sustained = min(np.linalg.norm(d1), np.linalg.norm(d2)) >= self.p.sustain_frac * thr and d1 @ d2 >= 0
                 t.moving = np.linalg.norm(pts[-1] - pts[0]) > thr and (self.p.sustain_frac == 0 or sustained)
-            if t.since is None and t.confirmed and t.moving:
+            if t.since is None and t.confirmed and (t.moving or self.p.all_tracks):
                 t.since = self.frame
             t.log[self.frame] = (t.xyxy(), t.score, t.cls, t.misses == 0)
             t.log.pop(self.frame - 2 * self.p.max_gap - 2, None)

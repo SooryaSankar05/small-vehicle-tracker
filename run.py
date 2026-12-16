@@ -1,8 +1,10 @@
 """End-to-end: video -> detections -> camera motion -> tracks -> annotated video + MOT txt + timing.
 
   python run.py --video data/bangkok_night_720p10.mp4
+  python run.py --video any_clip.mp4 --all-bikes          # every bike and bicycle, parked ones included
   python run.py --video data/visdrone/uav0000182_00000_v.mp4 --association mahalanobis     # ablation
-Detections are cached next to the output so tracker-only experiments skip the GPU (--reuse-dets).
+Any input works: frames above 720p are downscaled to 720p and higher frame rates are sampled down to ~10 FPS,
+the rate the tracker is tuned for. Detections are cached next to the output (--reuse-dets skips the GPU).
 """
 import argparse
 import json
@@ -14,9 +16,6 @@ import numpy as np
 
 from cmc import CameraMotion
 from tracker import Params, Tracker
-
-CLASS_NAMES = {1: "bicycle", 3: "motorbike"}
-
 
 def color(tid):
     rng = np.random.default_rng(tid)
@@ -36,8 +35,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", required=True)
     ap.add_argument("--out", default="outputs")
-    ap.add_argument("--weights", default="yolo11s.pt")
-    ap.add_argument("--classes", default="1,3", help="detector class ids treated as two-wheelers")
+    ap.add_argument("--weights", default="weights/yolo11s_visdrone.pt")
+    ap.add_argument("--classes", help="detector class ids treated as two-wheelers (default: found by class name)")
+    ap.add_argument("--all-bikes", action="store_true", help="also track parked/waiting two-wheelers")
     ap.add_argument("--det-mode", default="full1280", choices=["full640", "full1280", "tiled"])
     ap.add_argument("--association", default="iou", choices=["mahalanobis", "iou"])
     ap.add_argument("--no-cmc", action="store_true")
@@ -50,20 +50,25 @@ def main():
     name = Path(args.video).stem
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    det_cache = out / f"{name}_{Path(args.weights).stem}_{args.det_mode}_dets.npy"
+    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}_dets.npy"
     cached = np.load(det_cache, allow_pickle=True) if args.reuse_dets and det_cache.exists() else None
     detector = None
     if cached is None:
         from detector import Detector   # imported lazily: tracker-only runs need no GPU
-        detector = Detector(args.weights, classes=[int(c) for c in args.classes.split(",")], mode=args.det_mode)
+        classes = [int(c) for c in args.classes.split(",")] if args.classes else None
+        detector = Detector(args.weights, classes=classes, mode=args.det_mode)
 
     cap = cv2.VideoCapture(args.video)
+    assert cap.isOpened(), f"cannot open {args.video}"
     W, H = int(cap.get(3)), int(cap.get(4))
-    tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}"
+    step = max(1, round((cap.get(5) or 10) / 10))       # e.g. 30 FPS -> keep every 3rd frame
+    if H > 720:                                         # tracker pixel thresholds are tuned for 720p
+        W, H = round(W * 720 / H / 2) * 2, 720
+    tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}{'_all' if args.all_bikes else ''}"
     writer = None if args.no_video else cv2.VideoWriter(
         str(out / f"{name}_{tag}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
     cmc = CameraMotion()
-    params = Params()
+    params = Params(all_tracks=args.all_bikes)
     for kv in args.set:
         k, v = kv.split("=")
         setattr(params, k, type(getattr(params, k))(v))   # getattr raises on a misspelt key
@@ -81,9 +86,13 @@ def main():
             writer.write(draw(pending.pop(0), tracks, f"frame {f}  tracks {len(tracks)}  {1 / total:.1f} FPS"))
     while True:
         t0 = time.perf_counter()
+        for _ in range(step - 1):
+            cap.grab()
         ok, frame = cap.read()
         if not ok:
             break
+        if frame.shape[0] != H:
+            frame = cv2.resize(frame, (W, H), interpolation=cv2.INTER_AREA)
         t1 = time.perf_counter()
         dets = cached[i] if cached is not None else detector(frame)
         all_dets.append(dets)

@@ -5,7 +5,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evaluate import evaluate, metrics  # noqa: E402
-from tracker import Tracker  # noqa: E402
+from tracker import Params, Tracker  # noqa: E402
 
 SIZE = 24  # px, a small two-wheeler
 
@@ -34,8 +34,8 @@ def scene(n=60, drift=(0.0, 0.0), miss_every=0, seed=0):
     return frames
 
 
-def run(frames, association="mahalanobis", use_cmc=True):
-    t = Tracker(association=association)
+def run(frames, association="mahalanobis", use_cmc=True, params=None):
+    t = Tracker(params, association=association)
     rows = []
 
     def add(f, outputs):
@@ -63,6 +63,11 @@ def test_crossing_fast_bikes_keep_ids_and_parked_bike_is_ignored():
     assert len(ids_for(pred, gt, 1)) == 1, "bike A changed ID"
     assert len(ids_for(pred, gt, 2)) == 1, "bike B changed ID"
     assert ids_for(pred, gt, 3) == set(), "parked bike got a track"
+
+
+def test_all_bikes_mode_also_tracks_the_parked_bike():
+    pred, gt = run(scene(miss_every=7), params=Params(all_tracks=True))
+    assert all(len(ids_for(pred, gt, g)) == 1 for g in (1, 2, 3)), "every bike should get exactly one ID"
 
 
 def test_iou_association_fails_on_very_fast_targets():

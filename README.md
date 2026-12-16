@@ -20,9 +20,16 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking.
 
 ```bash
 pip install -r requirements.txt
-python run.py --video <your_720p_10fps.mp4> --weights weights/yolo11s_visdrone.pt --classes 2,9
+python run.py --video <any_clip.mp4>                 # moving two-wheelers (the setting scored below)
+python run.py --video <any_clip.mp4> --all-bikes     # every two-wheeler, parked and waiting ones included
 pytest tests            # crossing bikes, parked bike, camera drift, gap filling, evaluator
 ```
+
+Any resolution and frame rate works: frames above 720p are downscaled, and higher frame rates are sampled down
+to ~10 FPS. There is no limit on the number of bikes. The default detector is tuned for high, drone-like views.
+For **street-level or CCTV footage**, add the stock COCO model as a second detector:
+`--weights weights/yolo11s_visdrone.pt,yolo11s.pt`. On a 1080p Indian CCTV clip this raised the bikes found
+from 12 to 40, at ~20 FPS instead of ~30 (on Bangkok it costs a little: MOTA 0.96 → 0.92).
 
 `run.py` writes an annotated video, MOT-format tracks (`outputs/<clip>_<tag>.txt`) and a per-stage timing file.
 Any tracker parameter can be changed with `--set`, e.g. `--set max_gap=0 sustain_frac=0`.
