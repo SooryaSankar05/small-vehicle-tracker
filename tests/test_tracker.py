@@ -162,3 +162,16 @@ def test_detector_drops_two_wheelers_inside_a_car():
     assert len(kept) == 1 and kept[0, 0] == 280
     assert len(d._drop_inside_vehicles(bikes, car * torch.tensor([1, 1, 1, 1, 0.1, 1]))) == 2   # weak car: keep all
 
+
+
+def test_idd_annotation_maps_to_visdrone_classes(tmp_path):
+    from prepare_idd import parse
+    x = tmp_path / "a.xml"
+    x.write_text("<annotation><size><width>200</width><height>100</height></size>"
+                 "<object><name>motorcycle</name><bndbox><xmin>10</xmin><ymin>20</ymin><xmax>30</xmax><ymax>60</ymax></bndbox></object>"
+                 "<object><name>rider</name><bndbox><xmin>0</xmin><ymin>0</ymin><xmax>20</xmax><ymax>20</ymax></bndbox></object>"
+                 "<object><name>traffic sign</name><bndbox><xmin>0</xmin><ymin>0</ymin><xmax>9</xmax><ymax>9</ymax></bndbox></object>"
+                 "</annotation>")
+    b = parse(x)
+    assert [c for c, *_ in b] == [9, 1], "motorcycle -> motor (9), rider -> people (1), signs dropped"
+    assert b[0][1:] == (0.1, 0.4, 0.1, 0.4)                     # centre x, y and size, normalised by image size
