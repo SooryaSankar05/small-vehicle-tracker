@@ -16,7 +16,7 @@ VEHICLE_NAMES = {"car", "van", "truck", "bus"}
 class Detector:
     def __init__(self, weights="yolo11s.pt", classes=None, conf=0.05, mode="tiled",
                  grid=(2, 2), overlap=0.15, imgsz=640, nms_iou=0.5, device=None,
-                 vehicle_conf=0.3, max_inside=None):
+                 vehicle_conf=0.3, max_inside=None, zoom=False):
         assert mode in ("full640", "full1280", "tiled")
         self.models = []   # "a.pt,b.pt" = ensemble: e.g. drone-view + street-view weights, merged with NMS
         for w in weights.split(","):
@@ -26,7 +26,7 @@ class Detector:
             assert cls, f"{w} has no bicycle/motorcycle class"
             veh = [i for i, n in m.names.items() if n in VEHICLE_NAMES] if max_inside else []
             self.models.append((m, list(cls), veh))
-        self.conf, self.mode = conf, mode
+        self.conf, self.mode, self.zoom = conf, mode, zoom
         self.grid, self.overlap, self.imgsz, self.nms_iou = grid, overlap, imgsz, nms_iou
         # max_inside: drop a "two-wheeler" lying this much inside a detected car: it is part of that car (a
         # headlight seen head-on). Off (None) by default: in dense top-down traffic it also drops real bikes
@@ -52,6 +52,23 @@ class Detector:
                 o.append(torch.cat([r.boxes.xyxy, r.boxes.conf[:, None], r.boxes.cls[:, None], is_veh[:, None]], 1).float())
         return [torch.cat(o) for o in outs]
 
+    def _zoom(self, frame):
+        """Far bikes are small: rerun the first (small-object) model on two overlapping tiles of the top half of the
+        frame at 2x magnification. Returns (N, 7) like _predict, in full-frame coordinates."""
+        h, w = frame.shape[:2]
+        th, tw = h // 2, int(w * 0.55)
+        xs = (0, w - tw)
+        model, cls, _ = self.models[0]
+        res = model.predict([frame[:th, x:x + tw] for x in xs], imgsz=2 * max(tw, th), conf=self.conf, classes=cls,
+                            device=self.device, half=self.half, verbose=False)
+        out = []
+        for r, x in zip(res, xs):
+            b = torch.cat([r.boxes.xyxy, r.boxes.conf[:, None], r.boxes.cls[:, None],
+                           torch.zeros_like(r.boxes.conf[:, None])], 1).float()
+            b[:, [0, 2]] += x
+            out.append(b)
+        return torch.cat(out)
+
     def _drop_inside_vehicles(self, bikes, cars):
         cars = cars[cars[:, 4] >= self.vehicle_conf]
         if self.max_inside is None or not len(bikes) or not len(cars):
@@ -75,6 +92,8 @@ class Detector:
                 o[:, [0, 2]] += x
                 o[:, [1, 3]] += y
             det, merge = torch.cat(outs), True
+        if self.zoom:
+            det, merge = torch.cat([det, self._zoom(frame)]), True
         bikes, cars = det[det[:, 6] == 0, :6], det[det[:, 6] == 1, :6]
         if merge and len(bikes):
             bikes = bikes[nms(bikes[:, :4], bikes[:, 4], self.nms_iou)]
@@ -84,3 +103,4 @@ class Detector:
             cars[:, 5] = -1
             bikes = torch.cat([bikes, cars])
         return bikes.cpu().numpy()
+

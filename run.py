@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--all-bikes", action="store_true", help="also track parked/waiting two-wheelers")
     ap.add_argument("--street", action="store_true",
                     help="street-level/CCTV footage: add the stock COCO detector and drop 'bikes' inside cars")
+    ap.add_argument("--zoom", action="store_true", help="extra 2x-magnified detection pass over the top (far) half")
     ap.add_argument("--det-mode", default="full1280", choices=["full640", "full1280", "tiled"])
     ap.add_argument("--association", default="iou", choices=["mahalanobis", "iou"])
     ap.add_argument("--no-cmc", action="store_true")
@@ -49,19 +50,20 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override tracker Params, e.g. report_coast=3")
     args = ap.parse_args()
-    if args.street and "yolo11s.pt" not in args.weights.split(","):
+    if args.street and len(args.weights.split(",")) == 1:   # add a street-view (COCO) detector unless one is given
         args.weights += ",yolo11s.pt"
 
     name = Path(args.video).stem
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}{'_street' if args.street else ''}_dets.npy"
+    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}{'_street' if args.street else ''}{'_zoom' if args.zoom else ''}_dets.npy"
     cached = np.load(det_cache, allow_pickle=True) if args.reuse_dets and det_cache.exists() else None
     detector = None
     if cached is None:
         from detector import Detector   # imported lazily: tracker-only runs need no GPU
         classes = [int(c) for c in args.classes.split(",")] if args.classes else None
-        detector = Detector(args.weights, classes=classes, mode=args.det_mode, max_inside=0.6 if args.street else None)
+        detector = Detector(args.weights, classes=classes, mode=args.det_mode, max_inside=0.6 if args.street else None,
+                            zoom=args.zoom)
 
     cap = cv2.VideoCapture(args.video)
     assert cap.isOpened(), f"cannot open {args.video}"
@@ -73,7 +75,8 @@ def main():
     writer = None if args.no_video else cv2.VideoWriter(
         str(out / f"{name}_{tag}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
     cmc = CameraMotion()
-    params = Params(all_tracks=args.all_bikes)
+    # street footage: start tracks from weaker detections (India clip: recall 53 -> 58 %, MOTA 0.49 -> 0.50)
+    params = Params(all_tracks=args.all_bikes, high_conf=0.2 if args.street else Params.high_conf)
     for kv in args.set:
         k, v = kv.split("=")
         setattr(params, k, type(getattr(params, k))(v))   # getattr raises on a misspelt key

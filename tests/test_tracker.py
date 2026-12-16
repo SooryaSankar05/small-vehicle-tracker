@@ -78,7 +78,8 @@ def test_recovery_keeps_id_through_a_camera_motion_glitch():
     frames[30] = (frames[30][0], glitch, frames[30][2])
     ids = lambda p: ids_for(run(frames, "iou", params=p)[0], frames_gt(frames), 3)
     assert len(ids(Params(all_tracks=True))) == 1, "recovery should keep the parked bike's ID"
-    assert len(ids(Params(all_tracks=True, recover_dist=0))) == 2, "without recovery the glitch starts a new ID"
+    assert len(ids(Params(all_tracks=True, recover_dist=0))) == 1, "re-joining alone should also give the old ID back"
+    assert len(ids(Params(all_tracks=True, recover_dist=0, rejoin_frames=0))) == 2, "without both, a new ID starts"
 
 
 def frames_gt(frames):
@@ -160,3 +161,4 @@ def test_detector_drops_two_wheelers_inside_a_car():
     kept = d._drop_inside_vehicles(bikes, car)
     assert len(kept) == 1 and kept[0, 0] == 280
     assert len(d._drop_inside_vehicles(bikes, car * torch.tensor([1, 1, 1, 1, 0.1, 1]))) == 2   # weak car: keep all
+

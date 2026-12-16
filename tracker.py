@@ -38,6 +38,8 @@ class Params:
     min_age_moving: int = 5
     sustain_frac: float = 0.35   # each half of the window must move >= this x threshold, same direction (0 = off)
     recover_dist: float = 1.0    # stage-3 recovery radius, in box sizes (0 = off)
+    rejoin_frames: int = 30      # a confirmed track lost inside the frame waits this long (3 s) for a new track to
+    rejoin_dist: float = 2.0     # appear within this many box sizes of where it was (or was heading): same ID again
     occl_frac: float = 0.3       # a lost track whose prediction is >= this much behind an occluder (a detected car)
                                  # is shown at its predicted position while it coasts
     all_tracks: bool = False    # True: output every confirmed two-wheeler, parked ones included (run.py --all-bikes)
@@ -140,6 +142,7 @@ class Tracker:
         self.frame = 0
         self.to_ref = np.eye(3)    # current-frame coords -> first-frame coords (for the "moving" test)
         self.dead = []             # (track, frame it died): kept `max_gap` frames so its last boxes are still output
+        self.dormant = []          # confirmed tracks lost inside the frame, waiting `rejoin_frames` to be re-joined
 
     # ---------- association ----------
     def _cost(self, tracks, boxes):
@@ -171,6 +174,30 @@ class Tracker:
         mr, mc = {i for i, _ in pairs}, {j for _, j in pairs}
         return pairs, [i for i in range(cost.shape[0]) if i not in mr], [j for j in range(cost.shape[1]) if j not in mc]
 
+    def _rejoin(self, t):
+        """A newly confirmed track near a recently lost one, of similar size, is that bike again: give it the old ID."""
+        if self.p.rejoin_frames <= 0:
+            return
+        coasting = [c for c in self.tracks if c is not t and c.confirmed and c.misses > 0]
+        best, best_d = None, np.inf
+        for d in self.dormant + coasting:
+            if abs(np.log(t.size / d.size)) > np.log(1.5):
+                continue
+            anchor = getattr(d, "anchor", d.x[:2])
+            dist = min(np.linalg.norm(t.x[:2] - d.x[:2]), np.linalg.norm(t.x[:2] - anchor)) / max(t.size, d.size)
+            if dist < self.p.rejoin_dist and dist < best_d:
+                best, best_d = d, dist
+        if best is None:
+            return
+        t.id, t.moving = best.id, best.moving
+        if best in self.dormant:
+            self.dormant.remove(best)
+        else:                              # still coasting: retire it now; it keeps only its boxes from before t was born
+            born = t.history[0][0]
+            best.log = {f: v for f, v in best.log.items() if f < born}
+            self.tracks.remove(best)
+            self.dead.append((best, self.frame))
+
     # ---------- main step ----------
     def step(self, dets: np.ndarray, camera_motion: np.ndarray = None, occluders: np.ndarray = None):
         """dets: (N, 6) [x1, y1, x2, y2, score, cls]. occluders: optional (K, 4) xyxy boxes of vehicles that can hide a
@@ -182,6 +209,11 @@ class Tracker:
         for t in self.tracks:
             t.warp(M)
             t.predict()
+        for t in self.dormant:
+            t.warp(M)
+            t.predict()
+            t.anchor = M[:2, :2] @ t.anchor + M[:2, 2]     # where it was last, in today's camera coordinates
+        self.dormant = [t for t in self.dormant if self.frame - t.died <= self.p.rejoin_frames]
 
         dets = dets.reshape(-1, 6)
         boxes, scores, classes = to_cxcywh(dets[:, :4]), dets[:, 4], dets[:, 5]
@@ -218,6 +250,7 @@ class Tracker:
             t.update(boxes[j], scores[j], classes[j])
             if not t.confirmed and t.hits >= self.p.n_init:
                 t.confirmed = True
+                self._rejoin(t)
         for t in self.tracks:
             if id(t) not in matched_ids:
                 t.misses += 1
@@ -228,11 +261,18 @@ class Tracker:
             self.next_id += 1
 
         # deaths: tentative tracks die fast, confirmed ones coast; anything predicted out of frame dies
-        def alive(t):
+        def in_frame(t):
             cx, cy = t.x[:2]
-            if not (-t.x[2] < cx < self.W + t.x[2] and -t.x[3] < cy < self.H + t.x[3]):
+            return -t.x[2] < cx < self.W + t.x[2] and -t.x[3] < cy < self.H + t.x[3]
+
+        def alive(t):
+            if not in_frame(t):
                 return False
             return t.misses <= (self.p.max_coast if t.confirmed else self.p.tentative_misses)
+        for t in self.tracks:
+            if not alive(t) and t.confirmed and self.p.rejoin_frames > 0 and in_frame(t):
+                t.died, t.anchor = self.frame, t.x[:2].copy()
+                self.dormant.append(t)
         self.dead += [(t, self.frame) for t in self.tracks if not alive(t)]
         self.dead = [(t, d) for t, d in self.dead if self.frame - d <= self.p.max_gap]
         self.tracks = [t for t in self.tracks if alive(t)]
