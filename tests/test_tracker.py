@@ -104,3 +104,19 @@ def test_evaluator_perfect_and_switch():
     assert m["IDSW"] == 1 and m["IDF1"] == 0.5
     m = metrics(evaluate(gt, gt.copy(), empty, set(), 0.5))     # GT stationary -> predictions are don't-care
     assert m["FP"] == 0 and m["stationary_leaks"] == 1
+
+
+def test_detector_drops_two_wheelers_inside_a_car():
+    """A car headlight detected as a motorbike lies inside the car's box; a bike beside the car does not."""
+    import pytest
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("ultralytics")
+    from detector import Detector
+    d = Detector.__new__(Detector)                 # no weights needed for the geometric filter
+    d.vehicle_conf, d.max_inside = 0.3, 0.6
+    car = torch.tensor([[100., 100., 300., 200., 0.9, 2]])
+    bikes = torch.tensor([[110., 120., 140., 160., 0.5, 3],    # headlight: fully inside the car
+                          [280., 150., 330., 220., 0.5, 3]])   # bike passing the car: mostly outside
+    kept = d._drop_inside_vehicles(bikes, car)
+    assert len(kept) == 1 and kept[0, 0] == 280
+    assert len(d._drop_inside_vehicles(bikes, car * torch.tensor([1, 1, 1, 1, 0.1, 1]))) == 2   # weak car: keep all

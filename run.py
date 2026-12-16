@@ -2,6 +2,7 @@
 
   python run.py --video data/bangkok_night_720p10.mp4
   python run.py --video any_clip.mp4 --all-bikes          # every bike and bicycle, parked ones included
+  python run.py --video cctv_clip.mp4 --all-bikes --street # street-level / CCTV camera instead of a high view
   python run.py --video data/visdrone/uav0000182_00000_v.mp4 --association mahalanobis     # ablation
 Any input works: frames above 720p are downscaled to 720p and higher frame rates are sampled down to ~10 FPS,
 the rate the tracker is tuned for. Detections are cached next to the output (--reuse-dets skips the GPU).
@@ -38,6 +39,8 @@ def main():
     ap.add_argument("--weights", default="weights/yolo11s_visdrone.pt")
     ap.add_argument("--classes", help="detector class ids treated as two-wheelers (default: found by class name)")
     ap.add_argument("--all-bikes", action="store_true", help="also track parked/waiting two-wheelers")
+    ap.add_argument("--street", action="store_true",
+                    help="street-level/CCTV footage: add the stock COCO detector and drop 'bikes' inside cars")
     ap.add_argument("--det-mode", default="full1280", choices=["full640", "full1280", "tiled"])
     ap.add_argument("--association", default="iou", choices=["mahalanobis", "iou"])
     ap.add_argument("--no-cmc", action="store_true")
@@ -46,17 +49,19 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override tracker Params, e.g. report_coast=3")
     args = ap.parse_args()
+    if args.street and "yolo11s.pt" not in args.weights.split(","):
+        args.weights += ",yolo11s.pt"
 
     name = Path(args.video).stem
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}_dets.npy"
+    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}{'_street' if args.street else ''}_dets.npy"
     cached = np.load(det_cache, allow_pickle=True) if args.reuse_dets and det_cache.exists() else None
     detector = None
     if cached is None:
         from detector import Detector   # imported lazily: tracker-only runs need no GPU
         classes = [int(c) for c in args.classes.split(",")] if args.classes else None
-        detector = Detector(args.weights, classes=classes, mode=args.det_mode)
+        detector = Detector(args.weights, classes=classes, mode=args.det_mode, max_inside=0.6 if args.street else None)
 
     cap = cv2.VideoCapture(args.video)
     assert cap.isOpened(), f"cannot open {args.video}"
@@ -64,7 +69,7 @@ def main():
     step = max(1, round((cap.get(5) or 10) / 10))       # e.g. 30 FPS -> keep every 3rd frame
     if H > 720:                                         # tracker pixel thresholds are tuned for 720p
         W, H = round(W * 720 / H / 2) * 2, 720
-    tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}{'_all' if args.all_bikes else ''}"
+    tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}{'_all' if args.all_bikes else ''}{'_street' if args.street else ''}"
     writer = None if args.no_video else cv2.VideoWriter(
         str(out / f"{name}_{tag}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
     cmc = CameraMotion()

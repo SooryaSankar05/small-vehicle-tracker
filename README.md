@@ -22,14 +22,19 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking.
 pip install -r requirements.txt
 python run.py --video <any_clip.mp4>                 # moving two-wheelers (the setting scored below)
 python run.py --video <any_clip.mp4> --all-bikes     # every two-wheeler, parked and waiting ones included
-pytest tests            # crossing bikes, parked bike, camera drift, gap filling, evaluator
+python run.py --video <cctv_clip.mp4> --street       # street-level / CCTV camera (combine with --all-bikes)
+pytest tests            # crossing bikes, parked bike, camera drift, gap filling, car filter, evaluator
 ```
 
 Any resolution and frame rate works: frames above 720p are downscaled, and higher frame rates are sampled down
 to ~10 FPS. There is no limit on the number of bikes. The default detector is tuned for high, drone-like views.
-For **street-level or CCTV footage**, add the stock COCO model as a second detector:
-`--weights weights/yolo11s_visdrone.pt,yolo11s.pt`. On a 1080p Indian CCTV clip this raised the bikes found
-from 12 to 40, at ~20 FPS instead of ~30 (on Bangkok it costs a little: MOTA 0.96 → 0.92).
+`--street` adapts it to **street-level or CCTV footage**:
+- **It adds the stock COCO model as a second detector.** On a 1080p CCTV clip, the bikes found rose from 12 to 39.
+- **It drops any "bike" that lies ≥ 60 % inside a detected car.** On a dusk motorway clip, this removed all 6
+  car-headlight false tracks and kept all 5 real motorbikes.
+
+It runs at ~20 FPS instead of ~30. It is off by default because the car filter costs 1.6 points of recall
+in dense top-down VisDrone traffic.
 
 `run.py` writes an annotated video, MOT-format tracks (`outputs/<clip>_<tag>.txt`) and a per-stage timing file.
 Any tracker parameter can be changed with `--set`, e.g. `--set max_gap=0 sustain_frac=0`.

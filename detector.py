@@ -10,11 +10,13 @@ from torchvision.ops import nms
 from ultralytics import YOLO
 
 TWO_WHEELER_NAMES = {"bicycle", "motorcycle", "motor"}   # COCO and VisDrone spellings
+VEHICLE_NAMES = {"car", "van", "truck", "bus"}
 
 
 class Detector:
     def __init__(self, weights="yolo11s.pt", classes=None, conf=0.05, mode="tiled",
-                 grid=(2, 2), overlap=0.15, imgsz=640, nms_iou=0.5, device=None):
+                 grid=(2, 2), overlap=0.15, imgsz=640, nms_iou=0.5, device=None,
+                 vehicle_conf=0.3, max_inside=None):
         assert mode in ("full640", "full1280", "tiled")
         self.models = []   # "a.pt,b.pt" = ensemble: e.g. drone-view + street-view weights, merged with NMS
         for w in weights.split(","):
@@ -22,9 +24,13 @@ class Detector:
             # pick the two-wheeler classes by name, so any YOLO weights work without class ids
             cls = classes or [i for i, n in m.names.items() if n in TWO_WHEELER_NAMES]
             assert cls, f"{w} has no bicycle/motorcycle class"
-            self.models.append((m, list(cls)))
+            veh = [i for i, n in m.names.items() if n in VEHICLE_NAMES] if max_inside else []
+            self.models.append((m, list(cls), veh))
         self.conf, self.mode = conf, mode
         self.grid, self.overlap, self.imgsz, self.nms_iou = grid, overlap, imgsz, nms_iou
+        # max_inside: drop a "two-wheeler" lying this much inside a detected car: it is part of that car (a
+        # headlight seen head-on). Off (None) by default: in dense top-down traffic it also drops real bikes
+        self.vehicle_conf, self.max_inside = vehicle_conf, max_inside
         self.device = device or (0 if torch.cuda.is_available() else "cpu")
         self.half = self.device != "cpu"
 
@@ -36,29 +42,39 @@ class Detector:
         return [(x, y, tw, th) for y in ys for x in xs]
 
     def _predict(self, images, imgsz):
+        """Per image: (N, 7) [x1, y1, x2, y2, score, cls, is_vehicle]."""
         outs = [[] for _ in images]
-        for model, cls in self.models:
-            res = model.predict(images, imgsz=imgsz, conf=self.conf, classes=cls, device=self.device,
+        for model, cls, veh in self.models:
+            res = model.predict(images, imgsz=imgsz, conf=self.conf, classes=cls + veh, device=self.device,
                                 half=self.half, verbose=False)
             for o, r in zip(outs, res):
-                o.append(torch.cat([r.boxes.xyxy, r.boxes.conf[:, None], r.boxes.cls[:, None]], 1).float())
+                is_veh = torch.isin(r.boxes.cls, torch.tensor(veh, device=r.boxes.cls.device)).float()
+                o.append(torch.cat([r.boxes.xyxy, r.boxes.conf[:, None], r.boxes.cls[:, None], is_veh[:, None]], 1).float())
         return [torch.cat(o) for o in outs]
+
+    def _drop_inside_vehicles(self, bikes, cars):
+        cars = cars[cars[:, 4] >= self.vehicle_conf]
+        if self.max_inside is None or not len(bikes) or not len(cars):
+            return bikes
+        lt = torch.max(bikes[:, None, :2], cars[None, :, :2])
+        rb = torch.min(bikes[:, None, 2:4], cars[None, :, 2:4])
+        inside = (rb - lt).clamp(min=0).prod(2) / (bikes[:, 2:4] - bikes[:, :2]).prod(1).clamp(min=1)[:, None]
+        return bikes[inside.max(1).values < self.max_inside]
 
     def __call__(self, frame: np.ndarray) -> np.ndarray:
         """BGR frame -> (N, 6) array [x1, y1, x2, y2, score, cls]. With an ensemble, cls is each model's own id."""
         if self.mode != "tiled":
-            det = self._predict([frame], 640 if self.mode == "full640" else 1280)[0]
-            if len(self.models) > 1 and len(det):
-                det = det[nms(det[:, :4], det[:, 4], self.nms_iou)]
-            return det.cpu().numpy()
-        h, w = frame.shape[:2]
-        tiles = self._tiles(h, w)
-        crops = [frame] + [frame[y:y + th, x:x + tw] for x, y, tw, th in tiles]
-        outs = self._predict(crops, self.imgsz)
-        for o, (x, y, _, _) in zip(outs[1:], tiles):
-            o[:, [0, 2]] += x
-            o[:, [1, 3]] += y
-        det = torch.cat(outs)
-        if len(det):
-            det = det[nms(det[:, :4], det[:, 4], self.nms_iou)]
-        return det.cpu().numpy()
+            det, merge = self._predict([frame], 640 if self.mode == "full640" else 1280)[0], len(self.models) > 1
+        else:
+            h, w = frame.shape[:2]
+            tiles = self._tiles(h, w)
+            crops = [frame] + [frame[y:y + th, x:x + tw] for x, y, tw, th in tiles]
+            outs = self._predict(crops, self.imgsz)
+            for o, (x, y, _, _) in zip(outs[1:], tiles):
+                o[:, [0, 2]] += x
+                o[:, [1, 3]] += y
+            det, merge = torch.cat(outs), True
+        bikes, cars = det[det[:, 6] == 0, :6], det[det[:, 6] == 1, :6]
+        if merge and len(bikes):
+            bikes = bikes[nms(bikes[:, :4], bikes[:, 4], self.nms_iou)]
+        return self._drop_inside_vehicles(bikes, cars).cpu().numpy()
