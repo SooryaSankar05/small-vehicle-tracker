@@ -14,7 +14,7 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking.
 | Measured on | MOTA | IDF1 | ID switches | Recall | Speed (RTX 3050 Laptop) |
 |---|---|---|---|---|---|
 | Bangkok night clip, hand-labelled | **0.96** | **0.98** | **0** | **100 %** | **26–29 FPS** (2.6–2.9× real time) |
-| VisDrone drone footage, 6 sequences | 0.21 | 0.56 | 98 | 58 % | 24–29 FPS |
+| VisDrone drone footage, 6 sequences | 0.21 | 0.56 | 97 | 60 % | 24–29 FPS |
 
 ## Quick start
 
@@ -70,7 +70,7 @@ this:
 - **Resolution beats tiling.** Full-frame 1280 px matches 2×2 tiling on 20–40 px bikes (recall 0.47 vs 0.49;
   640 px gives 0.01) at half the cost.
 - **Off-the-shelf COCO weights miss bikes seen from above.** Fine-tuning was the largest single gain (VisDrone
-  recall 0.22 → 0.58; Bangkok IDF1 0.79 → 0.98).
+  recall 0.22 → 0.60; Bangkok IDF1 0.79 → 0.98).
 
 **Tracker** (`tracker.py`):
 1. **Camera-motion compensation:** ORB features plus a RANSAC similarity transform, with detected vehicles masked
@@ -79,7 +79,9 @@ this:
    and 90 px bikes are treated consistently.
 3. **Matching:** Hungarian assignment on 1 − IoU between each detection and the predicted box. Confident detections
    (≥ 0.30) are matched first. Weak ones (0.08–0.30) may only extend existing tracks, so flicker never starts
-   a new ID.
+   a new ID. **Recovery:** a confirmed track that lost all overlap (one bad camera-motion estimate on a panning
+   camera, a sudden brake) may take a leftover confident detection within one box-length and of similar size,
+   instead of that bike restarting under a new ID.
 4. **Track lifecycle:** confirmed after 3 hits; a confirmed track survives up to 1.5 s without detections, to
    bridge occlusions.
 5. **Gap filling:** output is delayed by 0.3 s (3 frames). When a bike's detection drops out for up to 3 frames
@@ -96,12 +98,13 @@ Each row removes one component from the final system, to show what it contribute
 
 | Variant | VisDrone IDF1 / ID switches / MOTA | Bangkok IDF1 / ID switches / MOTA / recall |
 |---|---|---|
-| **Final system** | **0.555 / 98 / 0.206** | **0.981 / 0 / 0.961 / 100 %** |
-| without gap filling | 0.556 / 107 / 0.229 | 0.958 / 0 / 0.916 / 96 % |
-| without the sustained-motion test | 0.541 / 123 / 0.128 | 0.981 / 0 / 0.961 / 100 % |
-| without camera compensation | 0.426 / 197 / 0.018 | unchanged (fixed camera) |
-| Mahalanobis instead of IoU matching | 0.521 / 187 / 0.039 | 0.858 / 0 / 0.670 / 100 % |
-| COCO detector instead of fine-tuned | 0.317 / 23 / 0.176 | 0.793 / 0 / 0.645 / 68 % |
+| **Final system** | **0.555 / 97 / 0.212** | **0.981 / 0 / 0.961 / 100 %** |
+| without recovery matching | 0.555 / 98 / 0.206 | unchanged |
+| without gap filling | 0.557 / 106 / 0.237 | 0.958 / 0 / 0.916 / 96 % |
+| without the sustained-motion test | 0.545 / 116 / 0.135 | 0.981 / 0 / 0.961 / 100 % |
+| without camera compensation | 0.444 / 199 / 0.040 | unchanged (fixed camera) |
+| Mahalanobis instead of IoU matching | 0.528 / 186 / 0.053 | 0.858 / 0 / 0.670 / 100 % |
+| COCO detector instead of fine-tuned | 0.306 / 27 / 0.173 | 0.793 / 0 / 0.645 / 68 % |
 
 Gap filling costs a little VisDrone MOTA, because it also fills gaps on real bikes that VisDrone left unlabelled
 (see below). On the fully labelled Bangkok clip it is a clear gain.
@@ -129,7 +132,7 @@ clip, precision is 0.96.
 | Red tail-light bloom on wet road drops detector confidence for 1–3 frames | Bangkok 15.3–16.8 s | **Fixed** by gap filling (recall 96 % → 100 %). Longer dropouts would still break; add glare augmentation to training |
 | Parked bikes counted as moving when a box hops to a neighbour | VisDrone bike racks | **Reduced** by the sustained-motion test (ID switches −20 %, parked leaks 4 → 3). Next: a short appearance check before a track may jump |
 | Boxes on far bikes under ~16 px are too loose to match | Bangkok 10.1–10.6 s (13 px bike) | Second, 2× magnified detector pass over only the far-road region |
-| ID swaps in dense clusters (~30 bikes at 20 px) | VisDrone seq. 137: 72 of 98 swaps | Fall back to Mahalanobis distance for zero-overlap pairs; then a small appearance model |
+| ID swaps in dense clusters (~30 bikes at 20 px) | VisDrone seq. 137: 70 of 97 swaps | Fall back to Mahalanobis distance for zero-overlap pairs; then a small appearance model |
 | Tricycles and carts detected as motorbikes | VisDrone | Add them as hard negatives in fine-tuning |
 
 **Files:** `run.py` (pipeline), `tracker.py` (tracker), `cmc.py` (camera motion), `detector.py`, `evaluate.py`

@@ -70,6 +70,21 @@ def test_all_bikes_mode_also_tracks_the_parked_bike():
     assert all(len(ids_for(pred, gt, g)) == 1 for g in (1, 2, 3)), "every bike should get exactly one ID"
 
 
+def test_recovery_keeps_id_through_a_camera_motion_glitch():
+    """One wrong camera-motion estimate shifts every prediction off its box (IoU < 0.1); recovery re-links it."""
+    frames = scene()
+    glitch = np.eye(3)
+    glitch[0, 2] = 20.0                          # bogus 20 px pan on one frame; the parked bike is 24 px wide
+    frames[30] = (frames[30][0], glitch, frames[30][2])
+    ids = lambda p: ids_for(run(frames, "iou", params=p)[0], frames_gt(frames), 3)
+    assert len(ids(Params(all_tracks=True))) == 1, "recovery should keep the parked bike's ID"
+    assert len(ids(Params(all_tracks=True, recover_dist=0))) == 2, "without recovery the glitch starts a new ID"
+
+
+def frames_gt(frames):
+    return np.array([g for *_, gts in frames for g in gts], float)
+
+
 def test_iou_association_fails_on_very_fast_targets():
     """IoU's known limit: at > 1 box-size per frame boxes never overlap, so it cannot confirm (Mahalanobis can)."""
     pred, gt = run(scene(), association="iou")

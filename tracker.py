@@ -37,7 +37,8 @@ class Params:
     move_min_px: float = 12.0
     min_age_moving: int = 5
     sustain_frac: float = 0.35   # each half of the window must move >= this x threshold, same direction (0 = off)
-    all_tracks: bool = False     # True: output every confirmed two-wheeler, parked ones included (run.py --all-bikes)
+    recover_dist: float = 1.0    # stage-3 recovery radius, in box sizes (0 = off)
+    all_tracks: bool = False    # True: output every confirmed two-wheeler, parked ones included (run.py --all-bikes)
     max_gap: int = 3             # detection gaps up to this long are filled by interpolation; output is delayed by
                                  # this many frames (0.3 s) so the detection that closes the gap has been seen
 
@@ -194,6 +195,20 @@ class Tracker:
         conf_left = [t for t in leftover if t.confirmed]
         pairs2, un_t2, _ = self._match(self._cost(conf_left, boxes[lo_idx]))
         matched += [(conf_left[i], lo_idx[j]) for i, j in pairs2]
+
+        # stage 3 (recovery): a confirmed track whose prediction lost all overlap (a camera-motion glitch on a panning
+        # camera, a sudden brake) may take a leftover high-confidence detection that is near and of similar size,
+        # instead of that detection starting a new ID
+        lost = [conf_left[i] for i in un_t2]
+        if self.p.recover_dist > 0 and lost and len(new_det):
+            ps = np.array([t.size for t in lost])
+            ds = np.maximum(boxes[new_det, 2], boxes[new_det, 3])
+            dist = np.linalg.norm(np.array([t.x[:2] for t in lost])[:, None] - boxes[new_det, :2][None], axis=2)
+            dist /= np.maximum(ps[:, None], ds[None])
+            ok = (dist < self.p.recover_dist) & (np.abs(np.log(ps[:, None] / ds[None])) < np.log(1.5))
+            pairs3, _, un_d3 = self._match(np.where(ok, dist, np.inf))
+            matched += [(lost[i], new_det[j]) for i, j in pairs3]
+            new_det = new_det[un_d3]
         matched_ids = {id(t) for t, _ in matched}
 
         for t, j in matched:
