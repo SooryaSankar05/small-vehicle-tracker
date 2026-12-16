@@ -36,6 +36,9 @@ class Params:
     move_frac: float = 0.75
     move_min_px: float = 12.0
     min_age_moving: int = 5
+    sustain_frac: float = 0.35   # each half of the window must move >= this x threshold, same direction (0 = off)
+    max_gap: int = 3             # detection gaps up to this long are filled by interpolation; output is delayed by
+                                 # this many frames (0.3 s) so the detection that closes the gap has been seen
 
 
 class KalmanTrack:
@@ -57,6 +60,8 @@ class KalmanTrack:
         self.score = score
         self.cls_votes = {int(cls): score}
         self.history = [(frame, cx, cy)]     # centre in reference (camera-compensated) coordinates
+        self.log = {}                        # frame -> (xyxy, score, cls, detected) for delayed output
+        self.since = None                    # first frame at which the track was confirmed and moving
         self.ref_pos = None
 
     def _r(self, s):
@@ -130,6 +135,7 @@ class Tracker:
         self.next_id = 1
         self.frame = 0
         self.to_ref = np.eye(3)    # current-frame coords -> first-frame coords (for the "moving" test)
+        self.dead = []             # (track, frame it died): kept `max_gap` frames so its last boxes are still output
 
     # ---------- association ----------
     def _cost(self, tracks, boxes):
@@ -163,7 +169,8 @@ class Tracker:
 
     # ---------- main step ----------
     def step(self, dets: np.ndarray, camera_motion: np.ndarray = None):
-        """dets: (N, 6) [x1, y1, x2, y2, score, cls]. Returns list of (id, xyxy, score, cls) to report."""
+        """dets: (N, 6) [x1, y1, x2, y2, score, cls].
+        Returns (frame, [(id, xyxy, score, cls), ...]) for frame `current - max_gap` (< 1 means nothing yet)."""
         self.frame += 1
         M = np.eye(3) if camera_motion is None else camera_motion
         self.to_ref = self.to_ref @ np.linalg.inv(M)
@@ -207,6 +214,8 @@ class Tracker:
             if not (-t.x[2] < cx < self.W + t.x[2] and -t.x[3] < cy < self.H + t.x[3]):
                 return False
             return t.misses <= (self.p.max_coast if t.confirmed else self.p.tentative_misses)
+        self.dead += [(t, self.frame) for t in self.tracks if not alive(t)]
+        self.dead = [(t, d) for t, d in self.dead if self.frame - d <= self.p.max_gap]
         self.tracks = [t for t in self.tracks if alive(t)]
 
         # moving test in camera-compensated (first-frame) coordinates
@@ -217,11 +226,40 @@ class Tracker:
             t.history = t.history[-(self.p.move_window + 1):]
             if not t.moving and t.age >= self.p.min_age_moving:
                 pts = np.array([h[1:] for h in t.history])
-                net = np.linalg.norm(pts[-1] - pts[0])
-                t.moving = net > max(self.p.move_frac * t.size, self.p.move_min_px)
-            if t.confirmed and t.moving and t.misses == 0:
-                out.append((t.id, t.xyxy(), t.score, t.cls))
+                thr = max(self.p.move_frac * t.size, self.p.move_min_px)
+                # real riding shows up in both halves of the window, in the same direction; a box hopping onto a
+                # neighbouring parked bike, or a one-frame camera-motion glitch, shows up in only one half
+                d1, d2 = pts[len(pts) // 2] - pts[0], pts[-1] - pts[len(pts) // 2]
+                sustained = min(np.linalg.norm(d1), np.linalg.norm(d2)) >= self.p.sustain_frac * thr and d1 @ d2 >= 0
+                t.moving = np.linalg.norm(pts[-1] - pts[0]) > thr and (self.p.sustain_frac == 0 or sustained)
+            if t.since is None and t.confirmed and t.moving:
+                t.since = self.frame
+            t.log[self.frame] = (t.xyxy(), t.score, t.cls, t.misses == 0)
+            t.log.pop(self.frame - 2 * self.p.max_gap - 2, None)
+        f = self.frame - self.p.max_gap
+        return f, self._emit(f) if f >= 1 else []
+
+    def _emit(self, f):
+        """Boxes for frame f of every track that is (by now) confirmed and moving. A frame without a detection is
+        output only if real detections on both sides close the gap within max_gap: interpolated, never extrapolated."""
+        out = []
+        for t in self.tracks + [t for t, _ in self.dead]:
+            if t.since is None or f < t.since or f not in t.log:
+                continue
+            box, score, cls, detected = t.log[f]
+            if not detected:
+                seen = lambda g: g in t.log and t.log[g][3]
+                a = next((g for g in range(f - 1, f - self.p.max_gap - 1, -1) if seen(g)), None)
+                b = next((g for g in range(f + 1, f + self.p.max_gap + 1) if seen(g)), None)
+                if a is None or b is None or b - a - 1 > self.p.max_gap:
+                    continue
+                box = t.log[a][0] + (f - a) / (b - a) * (t.log[b][0] - t.log[a][0])
+            out.append((t.id, box, score, cls))
         return out
+
+    def flush(self):
+        """At the end of the video: [(frame, outputs)] for the last `max_gap` frames."""
+        return [(f, self._emit(f)) for f in range(max(self.frame - self.p.max_gap + 1, 1), self.frame + 1)]
 
 
 def cxcywh_to_xyxy(b):

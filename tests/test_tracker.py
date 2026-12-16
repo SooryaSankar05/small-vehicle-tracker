@@ -37,9 +37,13 @@ def scene(n=60, drift=(0.0, 0.0), miss_every=0, seed=0):
 def run(frames, association="mahalanobis", use_cmc=True):
     t = Tracker(association=association)
     rows = []
-    for f, (dets, M, _) in enumerate(frames, 1):
-        for tid, (x1, y1, x2, y2), s, c in t.step(dets, M if use_cmc else None):
-            rows.append([f, tid, x1, y1, x2 - x1, y2 - y1, s, c, -1, -1])
+
+    def add(f, outputs):
+        rows.extend([f, tid, x1, y1, x2 - x1, y2 - y1, s, c, -1, -1] for tid, (x1, y1, x2, y2), s, c in outputs)
+    for dets, M, _ in frames:
+        add(*t.step(dets, M if use_cmc else None))
+    for f, outputs in t.flush():
+        add(f, outputs)
     gt = np.array([g for *_, gts in frames for g in gts], float)
     return np.array(rows, float).reshape(-1, 10), gt
 
@@ -65,6 +69,15 @@ def test_iou_association_fails_on_very_fast_targets():
     """IoU's known limit: at > 1 box-size per frame boxes never overlap, so it cannot confirm (Mahalanobis can)."""
     pred, gt = run(scene(), association="iou")
     assert len(ids_for(pred, gt, 1)) == 0
+
+
+def test_missed_detections_are_filled_by_interpolation():
+    """Thanks to the output lag, a frame whose detection was missed gets a box interpolated from both sides."""
+    pred, gt = run(scene(miss_every=7))         # gap filling is independent of the association cost
+    bike = gt[gt[:, 1] == 1]
+    for f in (15, 22, 29):                       # frames where bike A's detection is dropped
+        row, p = bike[bike[:, 0] == f][0], pred[pred[:, 0] == f]
+        assert (np.hypot(p[:, 2] - row[2], p[:, 3] - row[3]) < SIZE / 2).any(), f"no box at missed frame {f}"
 
 
 def test_camera_motion_compensation_keeps_parked_bike_parked():

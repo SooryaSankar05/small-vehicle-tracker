@@ -5,7 +5,7 @@ datasets/
 data/*
 !data/cvat/
 data/cvat/*.mp4
-data/cvat/bangkok_10s_prelabels_mot.zip
+data/cvat/*prelabels*
 !data/bangkok/
 data/bangkok/*.mp4
 runs/
