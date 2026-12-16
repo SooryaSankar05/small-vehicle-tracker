@@ -52,6 +52,7 @@ Each was scored on the Indian clip (MOTA, baseline 0.503) or VisDrone, and remov
 | Larger detector (YOLO11m, COCO) as second model | MOTA 0.401 |
 | Colour-histogram check when re-joining lost tracks | no gain on VisDrone at 2 box-lengths, worse at 4 |
 | Moving-blob proposals from background subtraction (fixed cameras) | MOTA 0.436: recall +0.1 point, precision 88 → 80 % |
+| Fine-tuning further on 8000 India Driving Dataset images (IDD, Varma et al., WACV 2019) | India MOTA 0.498, Bangkok 0.961 → 0.778, VisDrone 0.224 → 0.232. Better on India (0.519) only after re-tuning the track-start threshold on the test clip itself, so not adopted |
 | Mahalanobis-distance matching | see the table above: 1.7× more ID switches |
 
 ## Fixed failure modes

@@ -15,7 +15,7 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking. 
 | VisDrone drone footage, 6 sequences | 0.22 | 0.56 | 98 | 61 % | 24–29 FPS |
 | Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.50 | 0.67 | 6 | 58 % | ~15 FPS |
 
-Per-component ablations, the street-clip analysis and six rejected ideas with their scores are in
+Per-component ablations, the street-clip analysis and seven rejected ideas with their scores are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
 ## Quick start
