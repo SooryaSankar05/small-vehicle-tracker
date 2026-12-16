@@ -1,0 +1,19 @@
+__pycache__/
+.pytest_cache/
+# datasets and raw video: VisDrone is academic-use only; the Pixabay clip is downloaded by the user
+datasets/
+data/*
+!data/cvat/
+data/cvat/*.mp4
+data/cvat/bangkok_10s_prelabels_mot.zip
+!data/bangkok/
+data/bangkok/*.mp4
+runs/
+yolo11s.pt
+*.log
+# keep only the final results
+outputs/*
+!outputs/bangkok_night_720p10_final.mp4
+!outputs/bangkok_night_720p10_final.txt
+!outputs/bangkok_night_720p10_final_timing.json
+!outputs/data_analysis.png

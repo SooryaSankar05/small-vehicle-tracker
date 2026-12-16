@@ -1,0 +1,88 @@
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from evaluate import evaluate, metrics  # noqa: E402
+from tracker import Tracker  # noqa: E402
+
+SIZE = 24  # px, a small two-wheeler
+
+
+def scene(n=60, drift=(0.0, 0.0), miss_every=0, seed=0):
+    """Bike A moves right, bike B moves left, they cross at frame ~30; bike C is parked.
+    Each moves 36 px/frame = 1.5x its size (no box overlap between frames). Camera drifts by `drift` px/frame."""
+    rng = np.random.default_rng(seed)
+    frames = []
+    for f in range(n):
+        cam = np.array(drift) * f
+        objs = {1: (100 + 36 * f, 300), 2: (100 + 36 * 60 - 36 * f, 312), 3: (640, 600)}
+        dets, gt = [], []
+        for gid, (x, y) in objs.items():
+            x, y = x - cam[0], y - cam[1]
+            if not (0 < x < 1280):
+                continue
+            gt.append([f + 1, gid, x - SIZE / 2, y - SIZE / 2, SIZE, SIZE, 1, 3, -1, -1])
+            if miss_every and f % miss_every == 0 and gid == 1:
+                continue
+            jx, jy = rng.normal(0, 1.5, 2)
+            dets.append([x - SIZE / 2 + jx, y - SIZE / 2 + jy, x + SIZE / 2 + jx, y + SIZE / 2 + jy, 0.8, 3])
+        M = np.eye(3)
+        M[:2, 2] = -np.array(drift)          # prev -> current: content shifts opposite to camera motion
+        frames.append((np.array(dets).reshape(-1, 6), M, gt))
+    return frames
+
+
+def run(frames, association="mahalanobis", use_cmc=True):
+    t = Tracker(association=association)
+    rows = []
+    for f, (dets, M, _) in enumerate(frames, 1):
+        for tid, (x1, y1, x2, y2), s, c in t.step(dets, M if use_cmc else None):
+            rows.append([f, tid, x1, y1, x2 - x1, y2 - y1, s, c, -1, -1])
+    gt = np.array([g for *_, gts in frames for g in gts], float)
+    return np.array(rows, float).reshape(-1, 10), gt
+
+
+def ids_for(pred, gt, gid):
+    """Predicted ids that overlap GT object `gid` (centre within half a box)."""
+    out = set()
+    for row in gt[gt[:, 1] == gid]:
+        p = pred[pred[:, 0] == row[0]]
+        d = np.hypot(p[:, 2] - row[2], p[:, 3] - row[3])
+        out |= set(p[d < SIZE / 2, 1].astype(int))
+    return out
+
+
+def test_crossing_fast_bikes_keep_ids_and_parked_bike_is_ignored():
+    pred, gt = run(scene(miss_every=7))
+    assert len(ids_for(pred, gt, 1)) == 1, "bike A changed ID"
+    assert len(ids_for(pred, gt, 2)) == 1, "bike B changed ID"
+    assert ids_for(pred, gt, 3) == set(), "parked bike got a track"
+
+
+def test_iou_association_fails_on_very_fast_targets():
+    """IoU's known limit: at > 1 box-size per frame boxes never overlap, so it cannot confirm (Mahalanobis can)."""
+    pred, gt = run(scene(), association="iou")
+    assert len(ids_for(pred, gt, 1)) == 0
+
+
+def test_camera_motion_compensation_keeps_parked_bike_parked():
+    frames = scene(drift=(4.0, 1.0))
+    pred, gt = run(frames)
+    assert ids_for(pred, gt, 3) == set()
+    pred_nocmc, _ = run(frames, use_cmc=False)
+    assert ids_for(pred_nocmc, gt, 3), "without CMC the drifting parked bike should look like it moves"
+
+
+def test_evaluator_perfect_and_switch():
+    gt = np.array([[f, 1, 10 * f, 100, 20, 20, 1, 3, -1, -1] for f in range(1, 21)], float)
+    empty = np.zeros((0, 10))
+    m = metrics(evaluate(gt, gt.copy(), empty, {1}, 0.5))
+    assert m["MOTA"] == 1 and m["IDF1"] == 1 and m["IDSW"] == 0
+    swapped = gt.copy()
+    swapped[10:, 1] = 2
+    m = metrics(evaluate(gt, swapped, empty, {1}, 0.5))
+    assert m["IDSW"] == 1 and m["IDF1"] == 0.5
+    m = metrics(evaluate(gt, gt.copy(), empty, set(), 0.5))     # GT stationary -> predictions are don't-care
+    assert m["FP"] == 0 and m["stationary_leaks"] == 1

@@ -1,0 +1,7 @@
+# tested: Python 3.12, torch 2.6.0+cu124 (install torch from pytorch.org for your CUDA version first)
+torch>=2.2
+numpy>=2.0
+scipy>=1.11
+opencv-python>=4.9
+ultralytics>=8.3   # detector only: model.predict(); the tracker is tracker.py (numpy + scipy)
+pytest>=8
