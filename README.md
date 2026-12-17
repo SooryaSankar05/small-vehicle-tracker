@@ -11,8 +11,8 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking. 
 
 | Measured on | MOTA | IDF1 | ID switches | Recall | Speed (RTX 3050 Laptop) |
 |---|---|---|---|---|---|
-| Bangkok night clip, hand-labelled 10 s | **0.96** | **0.98** | **0** | **100 %** | **26–29 FPS** |
-| VisDrone drone footage, 6 sequences | 0.22 | 0.56 | 98 | 61 % | 24–29 FPS |
+| Bangkok night clip, hand-labelled 10 s | **0.96** | **0.98** | **0** | **100 %** | **25–35 FPS** |
+| VisDrone drone footage, 6 sequences | 0.22 | 0.56 | 98 | 61 % | 25–35 FPS |
 | Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.46 | 0.62 | 6 | 53 % | ~15 FPS |
 
 Per-component ablations, the street-clip analysis and rejected ideas with their scores are in
@@ -41,7 +41,7 @@ pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorc
 pip install -r requirements.txt
 ```
 
-**2. Get the video** (it is not in the repository). Download `bangkok_night_720p10.mp4` from DRIVE_LINK_HERE and
+**2. Get the video** (it is not in the repository). Download `bangkok_night_720p10.mp4` from [Google Drive](https://drive.google.com/file/d/1KwIAD2TdsuxaMQnRu1x4SAG7_7bfQIXx/view?usp=sharing) and
 save it as `data/bangkok_night_720p10.mp4`. This is the exact clip that was scored. Alternatively, download
 [Pixabay video 113768](https://pixabay.com/videos/id-113768/) and convert it with
 `ffmpeg -i <downloaded file> -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; re-encoding is not
@@ -113,8 +113,9 @@ fine-tuning was the largest single gain (VisDrone recall 0.22 → 0.60).
 I first matched on Mahalanobis distance; after camera compensation IoU works and the wider gate let parked tracks
 steal passing bikes (ID switches 98 → 165).
 
-**Speed per frame** (RTX 3050 Laptop 4 GB, i7-12700H): decode 1.8 ms, detection 17–19 ms (GPU), camera motion
-10–14 ms (CPU), tracking 1–10 ms; **24–29 FPS** in total, plus the fixed 0.3 s output delay.
+**Speed per frame** (RTX 3050 Laptop 4 GB, i7-12700H): decode 1.6–2.6 ms, detection 16–21 ms (GPU), camera
+motion 8–16 ms (CPU), tracking 1–8 ms; **25–35 FPS** in total (it varies between runs on this laptop), plus the fixed
+0.3 s output delay.
 
 ## Known failure modes, and what I would fix next
 
