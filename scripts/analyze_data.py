@@ -5,6 +5,7 @@ Outputs outputs/data_analysis.png and prints the numbers quoted in the README:
   - frame-to-frame displacement in units of the object's own size (why IoU association fails)
   - IoU between the same object's boxes in consecutive frames
 """
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -12,7 +13,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from tracker import box_iou
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # run from the repo root: python scripts/analyze_data.py
+from tracker import box_iou  # noqa: E402
 
 sizes, rel_disp, ious = [], [], []
 for f in sorted(Path("data/visdrone").glob("*_gt.txt")):

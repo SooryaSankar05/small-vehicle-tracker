@@ -3,7 +3,7 @@
 VisDrone is ~30 FPS, so every 3rd frame is kept. GT keeps bicycle (3) and motor (10); ignored regions (0)
 are written separately so the evaluator can discard detections inside them.
 
-  python prepare_visdrone.py --root data/VisDrone2019-MOT-val --out data/visdrone
+  python scripts/prepare_visdrone.py --root data/VisDrone2019-MOT-val --out data/visdrone
 """
 import argparse
 from pathlib import Path

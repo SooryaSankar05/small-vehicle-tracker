@@ -1,7 +1,7 @@
 """IDD Detection (India Driving Dataset, street-level Pascal-VOC boxes) -> YOLO format in VisDrone's 10 classes,
 so a model fine-tuned on VisDrone + IDD keeps the same class ids (2 bicycle, 9 motor) as the rest of the pipeline.
 
-  python prepare_idd.py --root datasets/idd/IDD_Detection --out datasets/idd_yolo
+  python scripts/prepare_idd.py --root datasets/idd/IDD_Detection --out datasets/idd_yolo
 Only images that contain a two-wheeler are kept; images are downscaled to max side 1280 (training runs at 1024).
 IDD licence: non-commercial research use; cite Varma et al., "IDD: A Dataset for Exploring Problems of Autonomous
 Navigation in Unconstrained Environments", WACV 2019.

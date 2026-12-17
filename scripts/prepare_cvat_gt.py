@@ -1,6 +1,6 @@
 """Hand-corrected CVAT "MOT 1.1" export -> evaluate.py layout, plus the matching window of each tracker output.
 
-  python prepare_cvat_gt.py "data/task_..._mot 1.1.zip" --start 100 --tags iou
+  python scripts/prepare_cvat_gt.py "data/task_..._mot 1.1.zip" --start 100 --tags iou
   python evaluate.py --data data/bangkok --tag iou
 """
 import argparse

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from evaluate import evaluate, metrics  # noqa: E402
 from tracker import Params, Tracker  # noqa: E402
 

@@ -1,6 +1,6 @@
 """Tracker output -> CVAT "MOT 1.1" pre-annotation zip for one 100-frame window, so labelling is correction only.
 
-  python make_cvat_prelabels.py outputs/bangkok_night_720p10_<tag>.txt --start 100
+  python scripts/make_cvat_prelabels.py outputs/bangkok_night_720p10_<tag>.txt --start 100
 Pre-labels can bias the ground truth toward the tracker, so the corrector must also add every missed bike.
 """
 import argparse
