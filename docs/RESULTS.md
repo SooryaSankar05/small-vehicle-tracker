@@ -73,3 +73,70 @@ Each was scored on the Indian clip (MOTA, baseline 0.503 with `--hidden`) or Vis
 | Track lost on a panning camera after one bad camera-motion estimate | user test clip | Recovery matching and re-joining |
 | Car headlights detected as motorbikes | dusk motorway clip | `--street` drops bikes ≥ 60 % inside a car: 6 false tracks removed, 5 real bikes kept |
 | Bike hidden behind a car loses its box | Indian clip | `--street --hidden` keeps the predicted box while it overlaps a detected car (dashed) |
+
+## Options, data and design details (moved from the README)
+
+### Options
+
+Any resolution and frame rate works (downscaled to 720p, sampled to 10 FPS). `run.py` writes an annotated video,
+MOT-format tracks and a per-stage timing file; any tracker parameter can be changed with `--set key=value`.
+`--street` adds the stock COCO model as a second detector (bikes found on a CCTV clip: 12 → 39), drops "bikes"
+≥ 60 % inside a detected car (removed all 6 headlight false tracks on a dusk clip). It is off by default because
+the car filter costs 1.6 recall points on top-down VisDrone traffic. `--hidden` keeps a bike that goes behind a car
+boxed (dashed) at its predicted position: Indian clip MOTA 0.46 → 0.50, but on motorway clips the guess can drift
+onto the car, so it is opt-in. `--early-start` lets weak detections keep a new track alive, so a bike whose
+confidence flickers as it enters is boxed ~0.4 s sooner (Bangkok MOTA 0.96 → 0.91: more false boxes).
+`--all-bikes` also tracks parked and waiting bikes. `--one-box` keeps one box per bicycle when the two `--street`
+detectors box it differently (nested boxes on a street clip: 74 → 2), but in crowds it also drops bikes behind a
+nearer one (Indian clip MOTA 0.50 → 0.48), so it is opt-in. IDs are numbered 1, 2, 3… in order of appearance.
+
+### Data and assumptions
+
+- **Bangkok at night:** headlight glare, tail-light bloom on a wet road, parked scooters, far bikes down to 13 px.
+- **VisDrone2019-MOT val:** drone, moving camera (3–7 px/frame drift, jumps of 60–300 px), up to 33 bikes per frame.
+- **Indian street clip:** 1080p, dense mixed traffic; used only for testing, never for training.
+- **"Small":** longest box side under 40 px (60 % of VisDrone bikes; Bangkok bikes shrink from ~90 to 13 px).
+- **"Moving":** net displacement over 2 s above max(0.75 × box size, 12 px) after removing camera motion, seen in
+  *both halves* of the 2 s in the same direction (so a box hopping once onto a parked neighbour doesn't count).
+  Once moving, always moving, so a bike waiting at a light keeps its ID.
+
+### Tracker, step by step (`tracker.py`)
+
+1. **Camera-motion compensation:** ORB + RANSAC similarity transform, vehicles masked out; tracks are warped into
+   the new frame before matching (VisDrone IDF1 0.45 → 0.56).
+2. **Kalman filter:** constant velocity on `[cx, cy, w, h, vx, vy]`, noise proportional to box size.
+3. **Matching:** Hungarian on 1 − IoU against predicted boxes. Detections ≥ 0.30 match first; weaker ones only
+   extend tracks, so flicker never starts an ID. A track with no overlap may take a leftover detection within one
+   box-length of similar size (recovers from one bad camera-motion estimate).
+4. **Lifecycle:** confirmed after 3 hits, survives 1.5 s without detections. A new track that starts near where a
+   lost one was heading, within 3 s and at a similar size, takes the old ID.
+5. **Gap filling:** output lags 0.3 s; dropouts of up to 3 frames are interpolated between real detections on both
+   sides (dashed boxes). Nothing is extrapolated.
+
+I first matched on Mahalanobis distance; after camera compensation IoU works and the wider gate let parked tracks
+steal passing bikes (ID switches 98 → 165).
+
+### Reproducing
+
+- Expected: MOTA 0.961, IDF1 0.981, 0 ID switches, on GPU and on CPU. (The GPU runs the detector in FP16, so a few
+boxes differ slightly from a CPU run; the scores are the same.)
+- The clip on Google Drive is the exact one that was scored. Alternatively, download
+[Pixabay video 113768](https://pixabay.com/videos/id-113768/) and convert it with
+`ffmpeg -i <downloaded file> -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; re-encoding is not
+bit-exact, and a clip converted this way scored MOTA 0.926 instead of 0.961.
+- For VisDrone, put VisDrone2019-MOT val in `data/`, run `prepare_visdrone.py`, `run.py` on each
+`data/visdrone/*.mp4` and `evaluate.py --tag iou`.
+- CPU only: about 3.5 min for the Bangkok clip (3.7 FPS). Windows: if PowerShell refuses to run `Activate.ps1`, run
+  `Set-ExecutionPolicy -Scope Process Bypass` first.
+
+## Tests on footage it never saw (Wikimedia Commons)
+
+Four free clips, run with `--street --all-bikes --hidden` (and `--one-box` on the bicycle clip). No labels exist, so
+these are observations, not scores.
+
+| Clip | What happened |
+|---|---|
+| [Saigon traffic](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm) (Karel Bilek, CC BY-SA 4.0) | From the overpass, up to 32 bikes tracked at once. Riding in the traffic (from 0:20), the bikes move with the camera and look parked: 2.3 bikes boxed per frame without `--all-bikes`, 10.1 with it. |
+| [Xuetian Road level crossing](https://commons.wikimedia.org/wiki/File:20260720_183051_Xuetian_Road_Level_Crossing.webm) (Saimmx, CC0) | The waiting scooter keeps one box and one ID while the train passes. Scooters waiting far behind the barrier are detected in only 34 of the first 200 frames, too rarely to track. |
+| [Norrköping roundabout](https://commons.wikimedia.org/wiki/File:Soundscapes_of_Norrk%C3%B6ping_(2)_-_Roundabout.webm) (Erik Pålsson, CC BY 3.0) | Handheld camera. The two `--street` detectors box a bicycle differently (whole bike and half bike); `--one-box` cuts nested boxes from 74 to 2. |
+| [Jalan Teknika Selatan](https://commons.wikimedia.org/wiki/File:Ground_Level_View_of_Jalan_Teknika_Selatan.webm) (Joaquim Baeta, CC BY 4.0) | Fast, motion-blurred bikes at curb height: 0.2 detections per frame, so almost nothing is tracked. Best "motorcycle" score on blurred frames: 0.25 (YOLO11m). |
