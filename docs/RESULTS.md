@@ -60,6 +60,8 @@ Each was scored on the Indian clip (MOTA, baseline 0.503 with `--hidden`) or Vis
 | Colour-histogram check when re-joining lost tracks | no gain on VisDrone at 2 box-lengths, worse at 4 |
 | Moving-blob proposals from background subtraction (fixed cameras) | MOTA 0.436: recall +0.1 point, precision 88 → 80 % |
 | Fine-tuning further on 8000 India Driving Dataset images (IDD, Varma et al., WACV 2019) | India MOTA 0.498, Bangkok 0.961 → 0.778, VisDrone 0.224 → 0.232. Better on India (0.519) only after re-tuning the track-start threshold on the test clip itself, so not adopted |
+| Weak detections keep new tracks alive (kept as opt-in `--early-start`) | bikes boxed ~0.4 s sooner, but Bangkok MOTA 0.961 → 0.911 (false boxes 8 → 18), India 0.455 → 0.435 |
+| Starting tracks from detections ≥ 0.20 in the default mode | Bangkok 0.768, VisDrone 0.029 |
 | Mahalanobis-distance matching | see the table above: 1.7× more ID switches |
 
 ## Fixed failure modes

@@ -15,7 +15,7 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking. 
 | VisDrone drone footage, 6 sequences | 0.22 | 0.56 | 98 | 61 % | 24–29 FPS |
 | Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.46 | 0.62 | 6 | 53 % | ~15 FPS |
 
-Per-component ablations, the street-clip analysis and seven rejected ideas with their scores are in
+Per-component ablations, the street-clip analysis and rejected ideas with their scores are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
 ## Quick start
@@ -34,7 +34,9 @@ MOT-format tracks and a per-stage timing file; any tracker parameter can be chan
 ≥ 60 % inside a detected car (removed all 6 headlight false tracks on a dusk clip). It is off by default because
 the car filter costs 1.6 recall points on top-down VisDrone traffic. `--hidden` keeps a bike that goes behind a car
 boxed (dashed) at its predicted position: Indian clip MOTA 0.46 → 0.50, but on motorway clips the guess can drift
-onto the car, so it is opt-in. IDs are numbered 1, 2, 3… in order of appearance.
+onto the car, so it is opt-in. `--early-start` lets weak detections keep a new track alive, so a bike whose
+confidence flickers as it enters is boxed ~0.4 s sooner (Bangkok MOTA 0.96 → 0.91: more false boxes).
+IDs are numbered 1, 2, 3… in order of appearance.
 
 **Reproduce:** Bangkok is [Pixabay video 113768](https://pixabay.com/videos/id-113768/), converted with
 `ffmpeg -i in.mp4 -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; run `run.py`, then

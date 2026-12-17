@@ -21,6 +21,7 @@ class Params:
     low_conf: float = 0.08       # stage-2: rescue confirmed tracks with weak detections
     n_init: int = 3              # hits to confirm
     max_coast: int = 15          # frames a confirmed track survives without detections (1.5 s)
+    weak_tentative: bool = False # weak detections keep a new (tentative) track alive, without counting as hits
     tentative_misses: int = 1    # a tentative track dies after this many consecutive misses
     gate: float = CHI2_2DOF_99   # Mahalanobis gate on the centre
     size_weight: float = 2.0     # cost weight of |log size ratio|
@@ -230,6 +231,14 @@ class Tracker:
         conf_left = [t for t in leftover if t.confirmed]
         pairs2, un_t2, _ = self._match(self._cost(conf_left, boxes[lo_idx]))
         matched += [(conf_left[i], lo_idx[j]) for i, j in pairs2]
+        weak = set()
+        if self.p.weak_tentative:   # a weak detection keeps a tentative track alive (flicker), without counting a hit
+            tent = [t for t in leftover if not t.confirmed]
+            used = {j for _, j in matched}
+            free = np.array([j for j in lo_idx if j not in used], dtype=int)
+            pairs2b, _, _ = self._match(self._cost(tent, boxes[free]))
+            matched += [(tent[i], free[j]) for i, j in pairs2b]
+            weak = {id(tent[i]) for i, _ in pairs2b}
 
         # stage 3 (recovery): a confirmed track whose prediction lost all overlap (a camera-motion glitch on a panning
         # camera, a sudden brake) may take a leftover high-confidence detection that is near and of similar size,
@@ -248,6 +257,8 @@ class Tracker:
 
         for t, j in matched:
             t.update(boxes[j], scores[j], classes[j])
+            if id(t) in weak:
+                t.hits -= 1
             if not t.confirmed and t.hits >= self.p.n_init:
                 t.confirmed = True
                 self._rejoin(t)

@@ -54,6 +54,9 @@ def main():
     ap.add_argument("--all-bikes", action="store_true", help="also track parked/waiting two-wheelers")
     ap.add_argument("--street", action="store_true",
                     help="street-level/CCTV footage: add the stock COCO detector and drop 'bikes' inside cars")
+    ap.add_argument("--early-start", action="store_true",
+                    help="weak detections keep a new track alive, so a bike whose confidence flickers as it enters is "
+                         "boxed sooner (~0.4 s); more false boxes")
     ap.add_argument("--hidden", action="store_true",
                     help="with --street: keep a bike that disappears behind a detected vehicle boxed (dashed) at its "
                          "predicted position; more recall, but the guess can drift onto the vehicle")
@@ -92,7 +95,7 @@ def main():
         str(out / f"{name}_{tag}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
     cmc = CameraMotion()
     # street footage: start tracks from weaker detections (India clip: recall 53 -> 58 %, MOTA 0.49 -> 0.50)
-    params = Params(all_tracks=args.all_bikes, high_conf=0.2 if args.street else Params.high_conf)
+    params = Params(all_tracks=args.all_bikes, weak_tentative=args.early_start, high_conf=0.2 if args.street else Params.high_conf)
     for kv in args.set:
         k, v = kv.split("=")
         setattr(params, k, type(getattr(params, k))(v))   # getattr raises on a misspelt key

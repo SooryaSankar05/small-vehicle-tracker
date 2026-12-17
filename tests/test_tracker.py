@@ -175,3 +175,20 @@ def test_idd_annotation_maps_to_visdrone_classes(tmp_path):
     b = parse(x)
     assert [c for c, *_ in b] == [9, 1], "motorcycle -> motor (9), rider -> people (1), signs dropped"
     assert b[0][1:] == (0.1, 0.4, 0.1, 0.4)                     # centre x, y and size, normalised by image size
+
+
+def test_early_start_keeps_a_flickering_new_bike():
+    """A bike entering with confidence 0.5, 0.5, then 0.2 (below the 0.3 birth threshold) for three frames:
+    by default the new track dies on the weak frames; with weak_tentative it survives and is confirmed sooner."""
+    conf = [0.5, 0.5, 0.2, 0.2, 0.2] + [0.5] * 15
+    def first_output(p):
+        t, first = Tracker(p, association="iou"), None
+        for f, c in enumerate(conf):
+            x = 100 + 8 * f
+            f_out, tracks = t.step(np.array([[x, 300, x + SIZE, 300 + SIZE, c, 3]]))
+            if tracks and first is None:
+                first = f_out
+        return first
+    base = first_output(Params(all_tracks=True))
+    early = first_output(Params(all_tracks=True, weak_tentative=True))
+    assert early is not None and base is not None and early < base
