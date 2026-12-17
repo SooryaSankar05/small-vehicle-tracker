@@ -54,6 +54,9 @@ def main():
     ap.add_argument("--all-bikes", action="store_true", help="also track parked/waiting two-wheelers")
     ap.add_argument("--street", action="store_true",
                     help="street-level/CCTV footage: add the stock COCO detector and drop 'bikes' inside cars")
+    ap.add_argument("--hidden", action="store_true",
+                    help="with --street: keep a bike that disappears behind a detected vehicle boxed (dashed) at its "
+                         "predicted position; more recall, but the guess can drift onto the vehicle")
     ap.add_argument("--zoom", action="store_true", help="extra 2x-magnified detection pass over the top (far) half")
     ap.add_argument("--det-mode", default="full1280", choices=["full640", "full1280", "tiled"])
     ap.add_argument("--association", default="iou", choices=["mahalanobis", "iou"])
@@ -84,7 +87,7 @@ def main():
     step = max(1, round((cap.get(5) or 10) / 10))       # e.g. 30 FPS -> keep every 3rd frame
     if H > 720:                                         # tracker pixel thresholds are tuned for 720p
         W, H = round(W * 720 / H / 2) * 2, 720
-    tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}{'_all' if args.all_bikes else ''}{'_street' if args.street else ''}"
+    tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}{'_all' if args.all_bikes else ''}{'_street' if args.street else ''}{'_hidden' if args.hidden else ''}"
     writer = None if args.no_video else cv2.VideoWriter(
         str(out / f"{name}_{tag}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
     cmc = CameraMotion()
@@ -96,15 +99,17 @@ def main():
     tracker = Tracker(params, (W, H), association=args.association)
     timing = {"read": [], "detect": [], "cmc": [], "track": []}
     all_dets, rows, i, pending = [], [], 0, []   # pending: frames waiting for their (delayed) tracker output
+    shown = {}   # tracker id -> 1, 2, 3, ... in order of first output (candidate tracks that never show use no number)
 
     def emit(f, tracks):
         if f < 1:
             return
+        tracks = [(shown.setdefault(tid, len(shown) + 1), *rest) for tid, *rest in tracks]
         for tid, (x1, y1, x2, y2), score, cls in tracks:
             rows.append([f, tid, x1, y1, x2 - x1, y2 - y1, score, cls, -1, -1])
         if writer is not None:
             total = sum(np.mean(v) for v in timing.values() if v)
-            writer.write(draw(pending.pop(0), tracks, f"frame {f}  tracks {len(tracks)}  {1 / total:.1f} FPS"))
+            writer.write(draw(pending.pop(0), tracks, f"frame {f}  bikes {len(tracks)}  total {len(shown)}  {1 / total:.1f} FPS"))
     while True:
         t0 = time.perf_counter()
         for _ in range(step - 1):
@@ -120,8 +125,8 @@ def main():
         t2 = time.perf_counter()
         M = np.eye(3) if args.no_cmc else cmc(frame, dets)
         t3 = time.perf_counter()
-        # cls -1 rows are vehicles (--street): masked out of CMC above, used as occluders by the tracker
-        f_out, tracks = tracker.step(dets[dets[:, 5] >= 0], M, occluders=dets[dets[:, 5] < 0, :4])
+        # cls -1 rows are vehicles (--street): masked out of CMC above; with --hidden also occluders for the tracker
+        f_out, tracks = tracker.step(dets[dets[:, 5] >= 0], M, occluders=dets[dets[:, 5] < 0, :4] if args.hidden else None)
         t4 = time.perf_counter()
         for k, v in zip(timing, (t1 - t0, t2 - t1, t3 - t2, t4 - t3)):
             timing[k].append(v)

@@ -13,7 +13,7 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking. 
 |---|---|---|---|---|---|
 | Bangkok night clip, hand-labelled 10 s | **0.96** | **0.98** | **0** | **100 %** | **26–29 FPS** |
 | VisDrone drone footage, 6 sequences | 0.22 | 0.56 | 98 | 61 % | 24–29 FPS |
-| Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.50 | 0.67 | 6 | 58 % | ~15 FPS |
+| Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.46 | 0.62 | 6 | 53 % | ~15 FPS |
 
 Per-component ablations, the street-clip analysis and seven rejected ideas with their scores are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
@@ -24,16 +24,17 @@ Per-component ablations, the street-clip analysis and seven rejected ideas with 
 pip install -r requirements.txt
 python run.py --video <clip.mp4>               # moving two-wheelers (the scored setting)
 python run.py --video <clip.mp4> --all-bikes   # every two-wheeler, parked ones included
-python run.py --video <clip.mp4> --street      # street-level / CCTV camera; add --zoom for far bikes
+python run.py --video <clip.mp4> --street      # street-level / CCTV camera; options --zoom, --hidden
 pytest tests
 ```
 
 Any resolution and frame rate works (downscaled to 720p, sampled to ~10 FPS). `run.py` writes an annotated video,
 MOT-format tracks and a per-stage timing file; any tracker parameter can be changed with `--set key=value`.
 `--street` adds the stock COCO model as a second detector (bikes found on a CCTV clip: 12 → 39), drops "bikes"
-≥ 60 % inside a detected car (removed all 6 headlight false tracks on a dusk clip) and keeps a bike hidden behind
-a car boxed at its predicted position (dashed). It is off by default because the car filter costs 1.6 recall
-points on top-down VisDrone traffic.
+≥ 60 % inside a detected car (removed all 6 headlight false tracks on a dusk clip). It is off by default because
+the car filter costs 1.6 recall points on top-down VisDrone traffic. `--hidden` keeps a bike that goes behind a car
+boxed (dashed) at its predicted position: Indian clip MOTA 0.46 → 0.50, but on motorway clips the guess can drift
+onto the car, so it is opt-in. IDs are numbered 1, 2, 3… in order of appearance.
 
 **Reproduce:** Bangkok is [Pixabay video 113768](https://pixabay.com/videos/id-113768/), converted with
 `ffmpeg -i in.mp4 -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; run `run.py`, then
@@ -78,7 +79,7 @@ steal passing bikes (ID switches 98 → 165).
 ## Known failure modes, and what I would fix next
 
 - **Far bikes under ~24 px:** recall 10–12 % on the Indian clip (93 % above 40 px); 73 % of misses have no
-  detection at all. `--zoom` re-detects the far half at 2× (recall 58 → 61 %, 10 FPS). Next: fine-tune on street data.
+  detection at all. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 7–10 FPS, below real time). Next: fine-tune on street data.
 - **Dense clusters** (~30 bikes at 20 px): VisDrone seq. 137 has 70 of the 98 ID swaps. Next: a small appearance model.
 - **Glare dropouts longer than 0.3 s** (Bangkok 15.3–16.8 s) break gap filling. Next: glare augmentation in training.
 - **Tricycles and carts** are sometimes detected as motorbikes. Next: hard negatives in fine-tuning.

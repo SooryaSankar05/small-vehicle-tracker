@@ -34,16 +34,23 @@ hand-labelled in CVAT: 41 tracks, 1910 boxes. The clip is used for testing only,
 
 | Setting | MOTA | IDF1 | ID switches | Recall | Precision | Speed |
 |---|---|---|---|---|---|---|
-| `--street`, tracks start only from detections ≥ 0.30 | 0.486 | 0.656 | 0 | 53 % | 93 % | ~15 FPS |
-| **`--street` (tracks start from detections ≥ 0.20)** | **0.503** | **0.665** | 6 | **58 %** | 88 % | ~15 FPS |
-| `--street --zoom` (2× second pass on the far half) | 0.524 | 0.683 | 6 | 61 % | 88 % | ~10 FPS |
+| `--street`, tracks start only from detections ≥ 0.30 | 0.436 | 0.611 | 0 | 48 % | 92 % | ~15 FPS |
+| **`--street` (tracks start from detections ≥ 0.20)** | **0.455** | **0.623** | 6 | **53 %** | 88 % | ~15 FPS |
+| `--street --zoom` (2× second pass on the far half) | 0.476 | 0.643 | 6 | 56 % | 88 % | 7–10 FPS |
+| `--street --hidden` (bikes behind cars stay boxed) | 0.503 | 0.665 | 6 | 58 % | 88 % | ~15 FPS |
+| `--street --hidden --zoom` | 0.524 | 0.683 | 6 | 61 % | 88 % | 7–10 FPS |
+
+`--hidden` is opt-in: on the labelled clip about 90 % of its guessed boxes are real hidden bikes, but on the two
+motorway test clips the constant-velocity guess drifted onto a lorry or onto cars. Limiting the guess to 0.5 s
+(MOTA 0.483), slowing it while unseen (0.42–0.46) or requiring the car to be in front did not remove the drift
+without losing accuracy.
 
 Recall by box size: 10 % under 16 px, 12 % at 16–24 px, 55 % at 24–40 px, 93 % above 40 px. 632 of the 870 missed
 boxes had no detection at all, so the detector, not the tracker, limits this clip.
 
 ## Tried and rejected
 
-Each was scored on the Indian clip (MOTA, baseline 0.503) or VisDrone, and removed because it did not help:
+Each was scored on the Indian clip (MOTA, baseline 0.503 with `--hidden`) or VisDrone, and removed because it did not help:
 
 | Idea | Result |
 |---|---|
@@ -63,4 +70,4 @@ Each was scored on the Indian clip (MOTA, baseline 0.503) or VisDrone, and remov
 | Parked bikes counted as moving when a box hops to a neighbour | VisDrone bike racks | Sustained-motion test: ID switches −13 %, MOTA +0.08 |
 | Track lost on a panning camera after one bad camera-motion estimate | user test clip | Recovery matching and re-joining |
 | Car headlights detected as motorbikes | dusk motorway clip | `--street` drops bikes ≥ 60 % inside a car: 6 false tracks removed, 5 real bikes kept |
-| Bike hidden behind a car loses its box | Indian clip | `--street` keeps the predicted box while it overlaps a detected car (dashed) |
+| Bike hidden behind a car loses its box | Indian clip | `--street --hidden` keeps the predicted box while it overlaps a detected car (dashed) |
