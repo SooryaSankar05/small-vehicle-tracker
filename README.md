@@ -13,7 +13,7 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking. 
 |---|---|---|---|---|---|
 | Bangkok night clip, hand-labelled 10 s | **0.96** | **0.98** | **0** | **100 %** | **25–35 FPS** |
 | VisDrone drone footage, 6 sequences | 0.22 | 0.56 | 98 | 61 % | 25–35 FPS |
-| Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.46 | 0.62 | 6 | 53 % | ~15 FPS |
+| Indian street clip, hand-labelled 10 s (`--street --all-bikes`) | 0.46 | 0.62 | 6 | 53 % | 17–19 FPS |
 
 Per-component ablations, the street-clip analysis and rejected ideas with their scores are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
@@ -120,7 +120,7 @@ motion 8–16 ms (CPU), tracking 1–8 ms; **25–35 FPS** in total (it varies b
 ## Known failure modes, and what I would fix next
 
 - **Far bikes under ~24 px:** recall 10–12 % on the Indian clip (93 % above 40 px); 73 % of misses have no
-  detection at all. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 7–10 FPS, below real time). Next: fine-tune on street data.
+  detection at all. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 10–11 FPS, below real time). Next: fine-tune on street data.
 - **Dense clusters** (~30 bikes at 20 px): VisDrone seq. 137 has 70 of the 98 ID swaps. Next: a small appearance model.
 - **Glare dropouts longer than 0.3 s** (Bangkok 15.3–16.8 s) break gap filling. Next: glare augmentation in training.
 - **Tricycles and carts** are sometimes detected as motorbikes. Next: hard negatives in fine-tuning.

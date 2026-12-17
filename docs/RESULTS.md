@@ -34,11 +34,11 @@ hand-labelled in CVAT: 41 tracks, 1910 boxes. The clip is used for testing only,
 
 | Setting | MOTA | IDF1 | ID switches | Recall | Precision | Speed |
 |---|---|---|---|---|---|---|
-| `--street`, tracks start only from detections ≥ 0.30 | 0.436 | 0.611 | 0 | 48 % | 92 % | ~15 FPS |
-| **`--street` (tracks start from detections ≥ 0.20)** | **0.455** | **0.623** | 6 | **53 %** | 88 % | ~15 FPS |
-| `--street --zoom` (2× second pass on the far half) | 0.476 | 0.643 | 6 | 56 % | 88 % | 7–10 FPS |
-| `--street --hidden` (bikes behind cars stay boxed) | 0.503 | 0.665 | 6 | 58 % | 88 % | ~15 FPS |
-| `--street --hidden --zoom` | 0.524 | 0.683 | 6 | 61 % | 88 % | 7–10 FPS |
+| `--street`, tracks start only from detections ≥ 0.30 | 0.436 | 0.611 | 0 | 48 % | 92 % | 17–19 FPS |
+| **`--street` (tracks start from detections ≥ 0.20)** | **0.455** | **0.623** | 6 | **53 %** | 88 % | 17–19 FPS |
+| `--street --zoom` (2× second pass on the far half) | 0.476 | 0.643 | 6 | 56 % | 88 % | 10–11 FPS |
+| `--street --hidden` (bikes behind cars stay boxed) | 0.503 | 0.665 | 6 | 58 % | 88 % | 17–19 FPS |
+| `--street --hidden --zoom` | 0.524 | 0.683 | 6 | 61 % | 88 % | 10–11 FPS |
 
 `--hidden` is opt-in: on the labelled clip about 90 % of its guessed boxes are real hidden bikes, but on the two
 motorway test clips the constant-velocity guess drifted onto a lorry or onto cars. Limiting the guess to 0.5 s
