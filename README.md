@@ -18,17 +18,61 @@ no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking. 
 Per-component ablations, the street-clip analysis and rejected ideas with their scores are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
 
-## Quick start
+## How to run
+
+Tested with **Python 3.12.10** on Windows 11, on an RTX 3050 Laptop GPU and on CPU only (i7-12700H). Linux and
+macOS were not tested.
+
+**1. Install**, from the repository folder:
 
 ```bash
+# Windows (PowerShell; if it refuses to run Activate.ps1: Set-ExecutionPolicy -Scope Process Bypass)
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+# Linux / macOS
+python3.12 -m venv .venv
+source .venv/bin/activate
+
+# NVIDIA GPU (CUDA 12.4 build; for another CUDA version see pytorch.org)
+pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
+# or CPU only, Windows or Linux (macOS: skip this line)
+pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+# then, in every case
 pip install -r requirements.txt
-python run.py --video <clip.mp4>               # moving two-wheelers (the scored setting)
-python run.py --video <clip.mp4> --all-bikes   # every two-wheeler, parked ones included
-python run.py --video <clip.mp4> --street      # street-level / CCTV camera; options --zoom, --hidden
-pytest tests
 ```
 
-Any resolution and frame rate works (downscaled to 720p, sampled to ~10 FPS). `run.py` writes an annotated video,
+**2. Get the video** (it is not in the repository). Download `bangkok_night_720p10.mp4` from DRIVE_LINK_HERE and
+save it as `data/bangkok_night_720p10.mp4`. This is the exact clip that was scored. Alternatively, download
+[Pixabay video 113768](https://pixabay.com/videos/id-113768/) and convert it with
+`ffmpeg -i <downloaded file> -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; re-encoding is not
+bit-exact, and a clip converted this way scored MOTA 0.926 instead of 0.961.
+
+**3. Run:**
+
+```bash
+python run.py --video data/bangkok_night_720p10.mp4
+```
+
+It writes to `outputs/`: `bangkok_night_720p10_iou.mp4` (annotated video), `bangkok_night_720p10_iou.txt` (tracks,
+MOT format), `bangkok_night_720p10_iou_timing.json` (time per stage) and a detection cache (`*_dets.npy`). It
+takes about 30 s on the RTX 3050 Laptop GPU and about 3.5 min on CPU (3.7 FPS). The same command works on any clip.
+
+**4. Check the score:**
+
+```bash
+python prepare_cvat_gt.py data/cvat/bangkok_10s_gt_cvat_mot.zip --tags iou
+python evaluate.py --data data/bangkok --tag iou
+```
+
+Expected: MOTA 0.961, IDF1 0.981, 0 ID switches, on GPU and on CPU. (The GPU runs the detector in FP16, so a few
+boxes differ slightly from a CPU run; the scores are the same.)
+
+**5. Tests** (about 5 s; no GPU, video or weights download needed): `pytest -q tests`
+
+For VisDrone, put VisDrone2019-MOT val in `data/`, run `prepare_visdrone.py`, `run.py` on each
+`data/visdrone/*.mp4` and `evaluate.py --tag iou`.
+
+**Options:** Any resolution and frame rate works (downscaled to 720p, sampled to 10 FPS). `run.py` writes an annotated video,
 MOT-format tracks and a per-stage timing file; any tracker parameter can be changed with `--set key=value`.
 `--street` adds the stock COCO model as a second detector (bikes found on a CCTV clip: 12 → 39), drops "bikes"
 ≥ 60 % inside a detected car (removed all 6 headlight false tracks on a dusk clip). It is off by default because
@@ -37,12 +81,6 @@ boxed (dashed) at its predicted position: Indian clip MOTA 0.46 → 0.50, but on
 onto the car, so it is opt-in. `--early-start` lets weak detections keep a new track alive, so a bike whose
 confidence flickers as it enters is boxed ~0.4 s sooner (Bangkok MOTA 0.96 → 0.91: more false boxes).
 IDs are numbered 1, 2, 3… in order of appearance.
-
-**Reproduce:** Bangkok is [Pixabay video 113768](https://pixabay.com/videos/id-113768/), converted with
-`ffmpeg -i in.mp4 -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; run `run.py`, then
-`prepare_cvat_gt.py data/cvat/bangkok_10s_gt_cvat_mot.zip --tags iou` and `evaluate.py --data data/bangkok --tag iou`.
-For VisDrone, put VisDrone2019-MOT val in `data/`, run `prepare_visdrone.py`, `run.py` on each `data/visdrone/*.mp4`
-and `evaluate.py --tag iou`.
 
 ## Data and assumptions
 
