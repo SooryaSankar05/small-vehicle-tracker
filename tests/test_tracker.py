@@ -205,3 +205,14 @@ def test_set_param_parses_bools_and_rejects_bad_values():
     for bad in ("all_tracks=maybe", "max_coast=x", "report_coast=3"):
         with pytest.raises(ValueError):
             set_param(p, bad)
+
+
+def test_frame_sampling_gives_10_fps():
+    from run import source_frame
+    old = lambda k, step: k * step + step - 1                 # previous integer-step sampling
+    assert [source_frame(k, 10) for k in range(50)] == [old(k, 1) for k in range(50)]
+    assert [source_frame(k, 30) for k in range(50)] == [old(k, 3) for k in range(50)]
+    for fps in (24, 25):                                      # integer step 2 gave 12-12.5 FPS
+        picked = [source_frame(k, fps) for k in range(100)]
+        assert picked == sorted(set(picked))                  # increasing, no frame used twice
+        assert sum(f < 10 * fps for f in picked) == 100       # 100 frames per 10 s of input

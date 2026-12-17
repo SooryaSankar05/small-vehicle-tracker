@@ -45,6 +45,12 @@ def draw(frame, tracks, fps_text):
     return frame
 
 
+def source_frame(k, fps):
+    """Index of the source frame used as output frame k at 10 FPS: the last frame at or before time (k+1)/10 s.
+    10 FPS keeps every frame, 30 FPS keeps frames 2, 5, 8, ..., 25 FPS 1, 4, 6, 9, ...; slower input keeps all."""
+    return int((k + 1) * max(fps, 10) / 10) - 1
+
+
 def set_param(params, kv):
     """Apply one --set KEY=VALUE to the tracker Params, converting VALUE to the parameter's type."""
     k, _, v = kv.partition("=")
@@ -103,7 +109,7 @@ def main():
     cap = cv2.VideoCapture(args.video)
     assert cap.isOpened(), f"cannot open {args.video}"
     W, H = int(cap.get(3)), int(cap.get(4))
-    step = max(1, round((cap.get(5) or 10) / 10))       # e.g. 30 FPS -> keep every 3rd frame
+    fps = cap.get(cv2.CAP_PROP_FPS) or 10               # sampled to 10 FPS by timestamp (source_frame)
     if H > 720:                                         # tracker pixel thresholds are tuned for 720p
         W, H = round(W * 720 / H / 2) * 2, 720
     tag = args.tag or f"{args.association}{'_nocmc' if args.no_cmc else ''}{'_all' if args.all_bikes else ''}{'_street' if args.street else ''}{'_hidden' if args.hidden else ''}"
@@ -120,6 +126,7 @@ def main():
     tracker = Tracker(params, (W, H), association=args.association)
     timing = {"read": [], "detect": [], "cmc": [], "track": []}
     all_dets, rows, i, pending = [], [], 0, []   # pending: frames waiting for their (delayed) tracker output
+    src = 0      # index of the next source frame the capture will return
     shown = {}   # tracker id -> 1, 2, 3, ... in order of first output (candidate tracks that never show use no number)
 
     def emit(f, tracks):
@@ -133,8 +140,9 @@ def main():
             writer.write(draw(pending.pop(0), tracks, f"frame {f}  bikes {len(tracks)}  total {len(shown)}  {1 / total:.1f} FPS"))
     while True:
         t0 = time.perf_counter()
-        for _ in range(step - 1):
+        for _ in range(source_frame(i, fps) - src):
             cap.grab()
+        src = source_frame(i, fps) + 1
         ok, frame = cap.read()
         if not ok:
             break
