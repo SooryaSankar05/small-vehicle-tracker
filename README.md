@@ -79,7 +79,7 @@ used. FP16; only bicycle and motorbike detections are kept.
 
 ## How the tracker works, and why (`tracker.py`)
 
-**The data it is built for** (`scripts/analyze_data.py`, VisDrone two-wheelers at 720p and 10 FPS): a bike moves a
+**The data it is built for** (`scripts/analyze_data.py`, [figure](docs/data_analysis.png), VisDrone two-wheelers at 720p and 10 FPS): a bike moves a
 median 0.24 of its own size per frame, 10 % move about a whole box size, and **13 % of consecutive boxes of the
 same bike do not overlap at all**. Plain box-overlap matching would lose those bikes, so the tracker matches
 where each bike is *predicted* to be, after removing camera motion.
@@ -152,7 +152,7 @@ detector.py   YOLO11s wrapper: bike classes only, street ensemble, options
 cmc.py        camera-motion compensation
 evaluate.py   MOTA, IDF1 and ID switches, written from scratch
 scripts/      data preparation, CVAT labelling helpers, data analysis, detector training
-weights/      the fine-tuned detector     data/  labels (clips are downloaded)     docs/  RESULTS.md, GIF
+weights/      the fine-tuned detector     data/  labels (clips are downloaded)     docs/  RESULTS.md, GIF, data figure
 tests/        15 tests of the tracker and the scorer
 ```
 

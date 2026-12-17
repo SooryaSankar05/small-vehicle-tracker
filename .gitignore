@@ -6,6 +6,8 @@ data/*
 !data/cvat/
 data/cvat/*.mp4
 data/cvat/*prelabels*
+# labels of the street-level test clip: its source is unknown, so neither the clip nor its labels are shared
+data/cvat/india_*
 !data/bangkok/
 data/bangkok/*.mp4
 runs/
@@ -16,5 +18,4 @@ outputs/*
 !outputs/bangkok_night_720p10_final.mp4
 !outputs/bangkok_night_720p10_final.txt
 !outputs/bangkok_night_720p10_final_timing.json
-!outputs/data_analysis.png
 .venv/

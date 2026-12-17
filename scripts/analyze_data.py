@@ -1,6 +1,6 @@
 """Measure the data the tracker has to survive (VisDrone GT, resampled to 720p @ 10 FPS).
 
-Outputs outputs/data_analysis.png and prints the numbers quoted in the README:
+Outputs docs/data_analysis.png and prints the numbers quoted in the README:
   - size distribution of two-wheelers (how small is "small")
   - frame-to-frame displacement in units of the object's own size (why IoU association fails)
   - IoU between the same object's boxes in consecutive frames
@@ -47,5 +47,4 @@ ax[1].set(title="motion per frame at 10 FPS", xlabel="displacement / object size
 ax[2].hist(ious, bins=50, range=(0, 1)); ax[2].axvline(0.3, c="r", ls="--")
 ax[2].set(title="IoU of the same object, consecutive frames", xlabel="IoU")
 fig.tight_layout()
-Path("outputs").mkdir(exist_ok=True)
-fig.savefig("outputs/data_analysis.png", dpi=110)
+fig.savefig("docs/data_analysis.png", dpi=110)
