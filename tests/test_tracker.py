@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evaluate import evaluate, metrics  # noqa: E402
@@ -192,3 +193,15 @@ def test_early_start_keeps_a_flickering_new_bike():
     base = first_output(Params(all_tracks=True))
     early = first_output(Params(all_tracks=True, weak_tentative=True))
     assert early is not None and base is not None and early < base
+
+
+def test_set_param_parses_bools_and_rejects_bad_values():
+    from run import set_param
+    p = Params(all_tracks=True)
+    set_param(p, "all_tracks=False")
+    assert p.all_tracks is False
+    set_param(p, "max_coast=10")
+    assert p.max_coast == 10
+    for bad in ("all_tracks=maybe", "max_coast=x", "report_coast=3"):
+        with pytest.raises(ValueError):
+            set_param(p, bad)

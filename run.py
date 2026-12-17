@@ -45,6 +45,22 @@ def draw(frame, tracks, fps_text):
     return frame
 
 
+def set_param(params, kv):
+    """Apply one --set KEY=VALUE to the tracker Params, converting VALUE to the parameter's type."""
+    k, _, v = kv.partition("=")
+    if not hasattr(params, k):
+        raise ValueError(f"--set {kv}: no tracker parameter '{k}'")
+    old = getattr(params, k)
+    if isinstance(old, bool):                       # bool("False") would be True
+        if v.lower() not in ("true", "false", "1", "0"):
+            raise ValueError(f"--set {kv}: expected true or false")
+        v = v.lower() in ("true", "1")
+    try:
+        setattr(params, k, type(old)(v))
+    except ValueError:
+        raise ValueError(f"--set {kv}: expected {type(old).__name__}") from None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", required=True)
@@ -67,7 +83,7 @@ def main():
     ap.add_argument("--reuse-dets", action="store_true")
     ap.add_argument("--no-video", action="store_true")
     ap.add_argument("--tag", default="")
-    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override tracker Params, e.g. report_coast=3")
+    ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override tracker Params, e.g. max_coast=10")
     args = ap.parse_args()
     if args.street and len(args.weights.split(",")) == 1:   # add a street-view (COCO) detector unless one is given
         args.weights += ",yolo11s.pt"
@@ -97,8 +113,10 @@ def main():
     # street footage: start tracks from weaker detections (India clip: recall 53 -> 58 %, MOTA 0.49 -> 0.50)
     params = Params(all_tracks=args.all_bikes, weak_tentative=args.early_start, high_conf=0.2 if args.street else Params.high_conf)
     for kv in args.set:
-        k, v = kv.split("=")
-        setattr(params, k, type(getattr(params, k))(v))   # getattr raises on a misspelt key
+        try:
+            set_param(params, kv)
+        except ValueError as e:
+            ap.error(str(e))
     tracker = Tracker(params, (W, H), association=args.association)
     timing = {"read": [], "detect": [], "cmc": [], "track": []}
     all_dets, rows, i, pending = [], [], 0, []   # pending: frames waiting for their (delayed) tracker output
