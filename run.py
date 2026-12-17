@@ -82,6 +82,9 @@ def main():
     ap.add_argument("--hidden", action="store_true",
                     help="with --street: keep a bike that disappears behind a detected vehicle boxed (dashed) at its "
                          "predicted position; more recall, but the guess can drift onto the vehicle")
+    ap.add_argument("--one-box", action="store_true",
+                    help="drop a bike box lying 80%% inside a bigger one: one box per bicycle (precision up, but in crowds "
+                         "it drops bikes behind a nearer one)")
     ap.add_argument("--zoom", action="store_true", help="extra 2x-magnified detection pass over the top (far) half")
     ap.add_argument("--det-mode", default="full1280", choices=["full640", "full1280", "tiled"])
     ap.add_argument("--association", default="iou", choices=["mahalanobis", "iou"])
@@ -102,14 +105,14 @@ def main():
     name = Path(args.video).stem
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}{'_street' if args.street else ''}{'_zoom' if args.zoom else ''}_dets.npy"
+    det_cache = out / f"{name}_{'+'.join(Path(w).stem for w in args.weights.split(','))}_{args.det_mode}{'_street' if args.street else ''}{'_zoom' if args.zoom else ''}{'_onebox' if args.one_box else ''}_dets.npy"
     cached = np.load(det_cache, allow_pickle=True) if args.reuse_dets and det_cache.exists() else None
     detector = None
     if cached is None:
         from detector import Detector   # imported lazily: tracker-only runs need no GPU
         classes = [int(c) for c in args.classes.split(",")] if args.classes else None
         detector = Detector(args.weights, classes=classes, mode=args.det_mode, max_inside=0.6 if args.street else None,
-                            zoom=args.zoom)
+                            zoom=args.zoom, one_box=args.one_box)
 
     cap = cv2.VideoCapture(args.video)
     if not cap.isOpened():

@@ -120,7 +120,9 @@ motion 8–16 ms (CPU), tracking 1–8 ms; **25–35 FPS** in total (it varies b
 ## Known failure modes, and what I would fix next
 
 - **Far bikes under ~24 px:** recall 10–12 % on the Indian clip (93 % above 40 px); 73 % of misses have no
-  detection at all. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 10–11 FPS, below real time). Next: fine-tune on street data.
+  detection at all. `--one-box` keeps one box per bicycle when the two `--street` detectors box it differently (nested boxes on a
+  street clip: 74 → 2), but in crowds it also drops bikes behind a nearer one (India clip MOTA 0.503 → 0.479), so it is
+  opt-in. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 10–11 FPS, below real time). Next: fine-tune on street data.
 - **Dense clusters** (~30 bikes at 20 px): VisDrone seq. 137 has 70 of the 98 ID swaps. Next: a small appearance model.
 - **Glare dropouts longer than 0.3 s** (Bangkok 15.3–16.8 s) break gap filling. Next: glare augmentation in training.
 - **Tricycles and carts** are sometimes detected as motorbikes. Next: hard negatives in fine-tuning.

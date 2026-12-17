@@ -17,7 +17,7 @@ VEHICLE_NAMES = {"car", "van", "truck", "bus"}
 class Detector:
     def __init__(self, weights="yolo11s.pt", classes=None, conf=0.05, mode="tiled",
                  grid=(2, 2), overlap=0.15, imgsz=640, nms_iou=0.5, device=None,
-                 vehicle_conf=0.3, max_inside=None, zoom=False):
+                 vehicle_conf=0.3, max_inside=None, zoom=False, one_box=False):
         assert mode in ("full640", "full1280", "tiled")
         self.models = []   # "a.pt,b.pt" = ensemble: e.g. drone-view + street-view weights, merged with NMS
         for w in weights.split(","):
@@ -27,7 +27,7 @@ class Detector:
             assert cls, f"{w} has no bicycle/motorcycle class"
             veh = [i for i, n in m.names.items() if n in VEHICLE_NAMES] if max_inside else []
             self.models.append((m, list(cls), veh))
-        self.conf, self.mode, self.zoom = conf, mode, zoom
+        self.conf, self.mode, self.zoom, self.one_box = conf, mode, zoom, one_box
         self.grid, self.overlap, self.imgsz, self.nms_iou = grid, overlap, imgsz, nms_iou
         # max_inside: drop a "two-wheeler" lying this much inside a detected car: it is part of that car (a
         # headlight seen head-on). Off (None) by default: in dense top-down traffic it also drops real bikes
@@ -79,6 +79,20 @@ class Detector:
         inside = (rb - lt).clamp(min=0).prod(2) / (bikes[:, 2:4] - bikes[:, :2]).prod(1).clamp(min=1)[:, None]
         return bikes[inside.max(1).values < self.max_inside]
 
+    @staticmethod
+    def _drop_nested(bikes, max_inside=0.8, min_ratio=0.2):
+        """One box per bike (--one-box): a bike box lying >= max_inside inside a bigger one, and not much smaller
+        (>= min_ratio of its area, e.g. half a bicycle), is dropped; NMS keeps such pairs, their IoU being low.
+        Off by default: in crowds it also drops real bikes behind a nearer one (India clip MOTA 0.503 -> 0.479)."""
+        if len(bikes) < 2:
+            return bikes
+        lt = torch.max(bikes[:, None, :2], bikes[None, :, :2])
+        rb = torch.min(bikes[:, None, 2:4], bikes[None, :, 2:4])
+        area = (bikes[:, 2:4] - bikes[:, :2]).prod(1).clamp(min=1)
+        inside = (rb - lt).clamp(min=0).prod(2) / area[:, None]   # [i, j]: share of box i inside box j
+        nested = (inside >= max_inside) & (area[None, :] > area[:, None]) & (area[:, None] >= min_ratio * area[None, :])
+        return bikes[~nested.any(1)]
+
     def __call__(self, frame: np.ndarray) -> np.ndarray:
         """BGR frame -> (N, 6) array [x1, y1, x2, y2, score, cls]. With an ensemble, cls is each model's own id.
         With max_inside set, detected vehicles are appended with cls -1."""
@@ -98,6 +112,8 @@ class Detector:
         bikes, cars = det[det[:, 6] == 0, :6], det[det[:, 6] == 1, :6]
         if merge and len(bikes):
             bikes = bikes[nms(bikes[:, :4], bikes[:, 4], self.nms_iou)]
+        if self.one_box:
+            bikes = self._drop_nested(bikes)
         bikes = self._drop_inside_vehicles(bikes, cars)
         if self.max_inside is not None:   # street mode: also return the vehicles, cls -1, as occluders for the tracker
             cars = cars[cars[:, 4] >= self.vehicle_conf].clone()
