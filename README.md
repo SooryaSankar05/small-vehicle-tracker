@@ -6,16 +6,13 @@ Finds **small, moving two-wheelers** (motorbikes, scooters, bicycles) in traffic
 follows it, and ignores parked ones. The detector is YOLO11s; the **tracker is my own code in numpy and scipy**
 (no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking).
 
-![Bangkok at night: tracked two-wheelers](docs/demo.gif)
+![Tracked two-wheelers on an Indian street, then in Saigon traffic](docs/street_demo.gif)
 
-*The scored clip: Bangkok at night, 720p, 10 FPS, 65 s. Far bikes are only 13 px, with headlight glare and parked
-scooters. Full video: [`outputs/bangkok_night_720p10_final.mp4`](outputs/bangkok_night_720p10_final.mp4).*
-
-![Saigon traffic seen from an overpass](docs/saigon.gif)
-
-*Footage it never saw: Saigon traffic from an overpass, 32 bikes at once (`--street --all-bikes --hidden`).
-Clip by Karel Bilek, [CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm);
-this GIF is shared under the same licence.*
+*Busy street traffic: an Indian road with 12–13 bikes at once (including one that falls over), then Saigon traffic
+seen from an overpass (`--street --all-bikes --hidden`). Saigon clip by Karel Bilek,
+[CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm); this GIF is shared under
+the same licence. The scored clip is Bangkok at night (720p, 10 FPS, 65 s, far bikes down to 13 px):
+[full video](outputs/bangkok_night_720p10_final.mp4).*
 
 ## Results
 
