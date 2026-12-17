@@ -39,6 +39,9 @@ hand-labelled in CVAT: 41 tracks, 1910 boxes. The clip is used for testing only,
 | `--street --zoom` (2× second pass on the far half) | 0.476 | 0.643 | 6 | 56 % | 88 % | 10–11 FPS |
 | `--street --hidden` (bikes behind cars stay boxed) | 0.503 | 0.665 | 6 | 58 % | 88 % | 17–19 FPS |
 | `--street --hidden --zoom` | 0.524 | 0.683 | 6 | 61 % | 88 % | 10–11 FPS |
+| **`--street --hidden`, moving bikes only (no `--all-bikes`, as the brief requires; used in the README)** | **0.497** | **0.641** | **4** | 51 % | **97 %** | 16–19 FPS |
+
+The rows above were run with `--all-bikes`; the last row is the default, which outputs moving bikes only.
 
 `--hidden` is opt-in: on the labelled clip about 90 % of its guessed boxes are real hidden bikes, but on the two
 motorway test clips the constant-velocity guess drifted onto a lorry or onto cars. Limiting the guess to 0.5 s
@@ -124,7 +127,7 @@ boxes differ slightly from a CPU run; the scores are the same.)
 [Pixabay video 113768](https://pixabay.com/videos/id-113768/) and convert it with
 `ffmpeg -i <downloaded file> -vf "scale=1280:720,fps=10" -an data/bangkok_night_720p10.mp4`; re-encoding is not
 bit-exact, and a clip converted this way scored MOTA 0.926 instead of 0.961.
-- For VisDrone, put VisDrone2019-MOT val in `data/`, run `prepare_visdrone.py`, `run.py` on each
+- For VisDrone, put VisDrone2019-MOT val in `data/`, run `scripts/prepare_visdrone.py`, `run.py` on each
 `data/visdrone/*.mp4` and `evaluate.py --tag iou`.
 - CPU only: about 3.5 min for the Bangkok clip (3.7 FPS). Windows: if PowerShell refuses to run `Activate.ps1`, run
   `Set-ExecutionPolicy -Scope Process Bypass` first.
