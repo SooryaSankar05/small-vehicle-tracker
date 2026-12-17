@@ -227,7 +227,8 @@ def test_evaluate_fails_when_no_prediction_matches(tmp_path):
 
 
 def test_one_box_drops_half_bike_inside_whole_bike_but_keeps_far_bike():
-    import torch
+    torch = pytest.importorskip("torch")   # CI installs the tracker only, not the detector
+    pytest.importorskip("ultralytics")
     from detector import Detector
     whole = [100, 100, 300, 250, 0.9, 1]
     half = [110, 120, 200, 245, 0.5, 2]        # ~38 % of the whole box's area, fully inside: same bicycle
