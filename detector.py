@@ -1,8 +1,9 @@
-"""Off-the-shelf YOLO (ultralytics `predict` only - its built-in trackers are never used) + our own tiling.
+"""YOLO detector (ultralytics `predict` only - its built-in trackers are never used).
 
-Small-object strategy: a 1280x720 frame fed at imgsz=640 shrinks a 30px bike to 15px, below what COCO-trained
-detectors see reliably. Tiling the frame 2x2 (with overlap) feeds each tile at ~native resolution, i.e. ~2x
-magnification, while a full-frame pass keeps large/border-straddling objects. Results merged with class-agnostic NMS.
+Small-object strategy: a 1280x720 frame fed at imgsz=640 shrinks a 30px bike to 15px, below what the detector sees
+reliably. run.py therefore feeds the whole frame at imgsz=1280 ("full1280", the default there). The tested alternative
+is "tiled": a 640 full-frame pass plus 2x2 overlapping tiles at ~native resolution, merged with class-agnostic NMS;
+on 20-40 px bikes it gave about the same recall at twice the cost (README).
 """
 import numpy as np
 import torch

@@ -1,7 +1,8 @@
 """Tracking metrics written from scratch: MOTA, IDF1, ID switches, precision/recall, plus stationary-vehicle leaks.
 
-Only *moving* vehicles count. A GT track is moving if, in camera-compensated coordinates, it ever moves farther than
-the tracker's own threshold (same definition, applied to GT). Stationary GT is "don't care": predictions on it are
+Only *moving* vehicles count. A GT track is moving if, in camera-compensated coordinates, its net displacement over
+the tracker's window ever exceeds the tracker's threshold (same window and threshold, applied to GT). Unlike the
+tracker, GT does not also need sustained motion in both halves of the window. Stationary GT is "don't care": predictions on it are
 neither TP nor FP, but we count how many stationary GT vehicles received a track (should be 0).
 VisDrone "ignored regions" are don't-care as well.
 

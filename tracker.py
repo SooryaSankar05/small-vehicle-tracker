@@ -2,8 +2,9 @@
 
 Association is IoU between the detection and the Kalman-predicted box *after camera-motion compensation*.
 I designed for a Mahalanobis position gate first (raw boxes often do not overlap at 10 FPS), but measured on
-VisDrone and on hand-labelled Bangkok, IoU on CMC-warped predictions wins: 134 vs 215 ID switches, and no parked
-object turns "moving". The wide Mahalanobis gate let parked tracks grab passing bikes' detections. "mahalanobis"
+VisDrone and on hand-labelled Bangkok, IoU on CMC-warped predictions wins: 98 vs 165 ID switches on VisDrone, and
+fewer parked vehicles turn "moving" (3 vs 4 on VisDrone; 1 on Bangkok either way). The wide Mahalanobis gate let
+parked tracks grab passing bikes' detections. "mahalanobis"
 is kept for the ablation; it still wins on targets moving > 1 box-size per frame (tests/test_tracker.py).
 """
 from dataclasses import dataclass, field
