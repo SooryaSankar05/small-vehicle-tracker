@@ -17,3 +17,4 @@ outputs/*
 !outputs/bangkok_night_720p10_final.txt
 !outputs/bangkok_night_720p10_final_timing.json
 !outputs/data_analysis.png
+.venv/
