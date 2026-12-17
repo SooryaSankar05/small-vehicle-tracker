@@ -1,7 +1,7 @@
 """Hand-corrected CVAT "MOT 1.1" export -> evaluate.py layout, plus the matching window of each tracker output.
 
-  python prepare_cvat_gt.py "data/task_..._mot 1.1.zip" --start 100 --tags ft_nll ft_iou
-  python evaluate.py --data data/bangkok --tag ft_nll
+  python prepare_cvat_gt.py "data/task_..._mot 1.1.zip" --start 100 --tags iou
+  python evaluate.py --data data/bangkok --tag iou
 """
 import argparse
 import io
@@ -16,7 +16,7 @@ ap.add_argument("zip")
 ap.add_argument("--start", type=int, default=100, help="first frame of the labelled clip, 0-based in the full video")
 ap.add_argument("--clip", default="data/cvat/bangkok_10s.mp4")
 ap.add_argument("--full", default="bangkok_night_720p10", help="name of the full-video tracker outputs")
-ap.add_argument("--tags", nargs="+", default=["ft_nll"])
+ap.add_argument("--tags", nargs="+", default=["iou"])
 ap.add_argument("--out", default="data/bangkok")
 a = ap.parse_args()
 
