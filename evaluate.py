@@ -125,7 +125,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/visdrone")
     ap.add_argument("--pred-dir", default="outputs")
-    ap.add_argument("--tag", default="mahalanobis")
+    ap.add_argument("--tag", default="iou")
     ap.add_argument("--iou", type=float, default=0.3)
     args = ap.parse_args()
     total, rows = defaultdict(float), []
@@ -145,6 +145,9 @@ def main():
         rows.append((seq, metrics(counts)))
         for k, v in counts.items():
             total[k] += v
+    if not rows:
+        raise SystemExit(f"error: no predictions {args.pred_dir}/<sequence>_{args.tag}.txt for the ground truth in "
+                         f"{args.data}; run run.py first or check --tag")
     rows.append(("**all**", metrics(total)))
     keys = ["MOTA", "IDF1", "IDSW", "FP", "FN", "Recall", "Precision", "GT_moving_ids", "GT_stationary_ids",
             "stationary_leaks"]

@@ -216,3 +216,11 @@ def test_frame_sampling_gives_10_fps():
         picked = [source_frame(k, fps) for k in range(100)]
         assert picked == sorted(set(picked))                  # increasing, no frame used twice
         assert sum(f < 10 * fps for f in picked) == 100       # 100 frames per 10 s of input
+
+
+def test_evaluate_fails_when_no_prediction_matches(tmp_path):
+    import subprocess
+    (tmp_path / "seq_gt.txt").write_text("1,1,10,10,20,20,1,3,0,0\n")
+    r = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "evaluate.py"), "--data", str(tmp_path),
+                        "--pred-dir", str(tmp_path), "--tag", "missing"], capture_output=True, text=True)
+    assert r.returncode != 0 and "no predictions" in r.stderr and "MOTA" not in r.stdout
