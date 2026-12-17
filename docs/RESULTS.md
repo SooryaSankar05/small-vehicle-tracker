@@ -67,6 +67,27 @@ Each was scored on the Indian clip (MOTA, baseline 0.503 with `--hidden`) or Vis
 | Starting tracks from detections ≥ 0.20 in the default mode | Bangkok 0.768, VisDrone 0.029 |
 | Mahalanobis-distance matching | see the table above: 1.7× more ID switches |
 
+### Detector retraining (tried, not adopted)
+
+Two attempts to fix the main failure (missed small bikes). Each model was scored the same way: VisDrone-DET val at
+1280 px (the inference size), then tracking on the three labelled sets, the street clip with `--street --hidden`.
+
+| Detector | VisDrone-DET mAP50 (all / motor / bicycle) | Bangkok MOTA / IDF1 | Street clip MOTA / IDF1 | VisDrone-MOT MOTA / IDF1 |
+|---|---|---|---|---|
+| **Current** (`weights/yolo11s_visdrone.pt`) | 0.510 / 0.601 / 0.300 | **0.961 / 0.981** | **0.497 / 0.641** | 0.224 / 0.557 |
+| + 30 more epochs on VisDrone at 1280 px | **0.534 / 0.630 / 0.335** | 0.882 / 0.944 | 0.438 / 0.611 | **0.268** / 0.563 |
+| + 120 hand-corrected street frames (×10) for 5 epochs | 0.508 / 0.597 / 0.288 | 0.941 / 0.971 | 0.384 / 0.556 | 0.228 / **0.572** |
+
+- **Longer training** makes a better drone-view detector, but it is more confident everywhere: at the same
+  thresholds it adds false boxes on the night clip (8 → 24) and the street clip (23 → 72). Raising its threshold
+  would mean choosing it on the test clips, so it was not done.
+- **Street frames** (Taiwan, Sweden, Indonesia clips from Commons; pre-labelled by `scripts/make_street_prelabels.py`,
+  corrected in CVAT, trained with `scripts/train_detector.py --street-labels`): 119 boxes are too few. False boxes on
+  the unseen street clip rose 23 → 161. The 80 dense-traffic frames were left out because their crowds were not
+  fully boxed, and unboxed bikes teach the detector to ignore crowds.
+- The README's detector table (mAP50 0.48) was measured at 1024 px; at the 1280 px used for tracking the same
+  model scores 0.51.
+
 ## Fixed failure modes
 
 | Failure | Where | Fix |
