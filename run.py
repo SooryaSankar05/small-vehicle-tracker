@@ -122,7 +122,7 @@ def main():
     writer = None if args.no_video else cv2.VideoWriter(
         str(out / f"{name}_{tag}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
     cmc = CameraMotion()
-    # street footage: start tracks from weaker detections (India clip: recall 53 -> 58 %, MOTA 0.49 -> 0.50)
+    # street footage: start tracks from weaker detections (India clip: recall 48 -> 53 %, MOTA 0.44 -> 0.46)
     params = Params(all_tracks=args.all_bikes, weak_tentative=args.early_start, high_conf=0.2 if args.street else Params.high_conf)
     for kv in args.set:
         try:
