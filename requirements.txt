@@ -1,7 +1,12 @@
-# tested: Python 3.12, torch 2.6.0+cu124 (install torch from pytorch.org for your CUDA version first)
-torch>=2.2
-numpy>=2.0
-scipy>=1.11
-opencv-python>=4.9
-ultralytics>=8.3   # detector only: model.predict(); the tracker is tracker.py (numpy + scipy)
-pytest>=8
+# Tested with Python 3.12.10 on Windows 11 (RTX 3050 Laptop GPU, CUDA 12.4, and CPU only).
+# NVIDIA GPU: install torch/torchvision for your CUDA version from https://pytorch.org first
+# (e.g. pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124).
+# CPU only: this file is enough.
+torch==2.6.0
+torchvision==0.21.0
+numpy==2.5.4
+scipy==1.18.1
+opencv-python==5.1.0.95
+matplotlib==3.11.2
+ultralytics==8.4.240   # detector only: model.predict(); the tracker is tracker.py (numpy + scipy)
+pytest==9.2.0
