@@ -47,7 +47,7 @@ class Detector:
         outs = [[] for _ in images]
         for model, cls, veh in self.models:
             res = model.predict(images, imgsz=imgsz, conf=self.conf, classes=cls + veh, device=self.device,
-                                half=self.half, verbose=False)
+                                quantize=16 if self.half else None, verbose=False)
             for o, r in zip(outs, res):
                 is_veh = torch.isin(r.boxes.cls, torch.tensor(veh, device=r.boxes.cls.device)).float()
                 o.append(torch.cat([r.boxes.xyxy, r.boxes.conf[:, None], r.boxes.cls[:, None], is_veh[:, None]], 1).float())
@@ -61,7 +61,7 @@ class Detector:
         xs = (0, w - tw)
         model, cls, _ = self.models[0]
         res = model.predict([frame[:th, x:x + tw] for x in xs], imgsz=2 * max(tw, th), conf=self.conf, classes=cls,
-                            device=self.device, half=self.half, verbose=False)
+                            device=self.device, quantize=16 if self.half else None, verbose=False)
         out = []
         for r, x in zip(res, xs):
             b = torch.cat([r.boxes.xyxy, r.boxes.conf[:, None], r.boxes.cls[:, None],
