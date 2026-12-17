@@ -80,7 +80,9 @@ the car filter costs 1.6 recall points on top-down VisDrone traffic. `--hidden` 
 boxed (dashed) at its predicted position: Indian clip MOTA 0.46 → 0.50, but on motorway clips the guess can drift
 onto the car, so it is opt-in. `--early-start` lets weak detections keep a new track alive, so a bike whose
 confidence flickers as it enters is boxed ~0.4 s sooner (Bangkok MOTA 0.96 → 0.91: more false boxes).
-IDs are numbered 1, 2, 3… in order of appearance.
+`--all-bikes` also tracks parked and waiting bikes. `--one-box` keeps one box per bicycle when the two `--street`
+detectors box it differently (nested boxes on a street clip: 74 → 2), but in crowds it also drops bikes behind a
+nearer one (Indian clip MOTA 0.50 → 0.48), so it is opt-in. IDs are numbered 1, 2, 3… in order of appearance.
 
 ## Data and assumptions
 
@@ -120,9 +122,7 @@ motion 8–16 ms (CPU), tracking 1–8 ms; **25–35 FPS** in total (it varies b
 ## Known failure modes, and what I would fix next
 
 - **Far bikes under ~24 px:** recall 10–12 % on the Indian clip (93 % above 40 px); 73 % of misses have no
-  detection at all. `--one-box` keeps one box per bicycle when the two `--street` detectors box it differently (nested boxes on a
-  street clip: 74 → 2), but in crowds it also drops bikes behind a nearer one (India clip MOTA 0.503 → 0.479), so it is
-  opt-in. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 10–11 FPS, below real time). Next: fine-tune on street data.
+  detection at all. `--zoom` re-detects the far half at 2× (recall 53 → 56 %, 10–11 FPS, below real time). Next: fine-tune on street data.
 - **Dense clusters** (~30 bikes at 20 px): VisDrone seq. 137 has 70 of the 98 ID swaps. Next: a small appearance model.
 - **Glare dropouts longer than 0.3 s** (Bangkok 15.3–16.8 s) break gap filling. Next: glare augmentation in training.
 - **Tricycles and carts** are sometimes detected as motorbikes. Next: hard negatives in fine-tuning.
