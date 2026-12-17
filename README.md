@@ -6,14 +6,13 @@ Finds **small, moving two-wheelers** (motorbikes, scooters, bicycles) in traffic
 follows it, and ignores parked ones. The detector is YOLO11s; the **tracker is my own code in numpy and scipy**
 (no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking).
 
-![Tracked two-wheelers in Saigon traffic, then at a level crossing in Taiwan](docs/street_demo.gif)
+![Tracked two-wheelers in Saigon traffic, then in Bangkok at night](docs/street_demo.gif)
 
-*Footage it never saw (`--street --all-bikes --hidden`): Saigon traffic from an overpass, up to 32 bikes at once,
-then scooters crossing a railway line in Taiwan as the gate opens. Saigon clip by Karel Bilek,
-[CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm) (this GIF is shared under
-the same licence); Taiwan clip by Saimmx,
-[CC0](https://commons.wikimedia.org/wiki/File:20260720_183051_Xuetian_Road_Level_Crossing.webm). The scored clip is
-Bangkok at night (720p, 10 FPS, 65 s, far bikes down to 13 px): [full video](outputs/bangkok_night_720p10_final.mp4).*
+*Saigon traffic from an overpass, up to 32 bikes at once (footage it never saw, `--street --all-bikes --hidden`),
+then the scored clip: Bangkok at night, 720p, 10 FPS, 65 s, far bikes down to 13 px, parked scooters ignored
+([full video](outputs/bangkok_night_720p10_final.mp4)). Saigon clip by Karel Bilek,
+[CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm); this GIF is shared under
+the same licence.*
 
 ## Results
 
