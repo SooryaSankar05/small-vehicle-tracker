@@ -6,13 +6,14 @@ Finds **small, moving two-wheelers** (motorbikes, scooters, bicycles) in traffic
 follows it, and ignores parked ones. The detector is YOLO11s; the **tracker is my own code in numpy and scipy**
 (no ByteTrack, SORT, DeepSORT, Norfair, OpenCV trackers or ultralytics tracking).
 
-![Tracked two-wheelers on an Indian street, then in Saigon traffic](docs/street_demo.gif)
+![Tracked two-wheelers in Saigon traffic, then at a level crossing in Taiwan](docs/street_demo.gif)
 
-*Busy street traffic: an Indian road with 12–13 bikes at once (including one that falls over), then Saigon traffic
-seen from an overpass (`--street --all-bikes --hidden`). Saigon clip by Karel Bilek,
-[CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm); this GIF is shared under
-the same licence. The scored clip is Bangkok at night (720p, 10 FPS, 65 s, far bikes down to 13 px):
-[full video](outputs/bangkok_night_720p10_final.mp4).*
+*Footage it never saw (`--street --all-bikes --hidden`): Saigon traffic from an overpass, up to 32 bikes at once,
+then scooters crossing a railway line in Taiwan as the gate opens. Saigon clip by Karel Bilek,
+[CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Saigon_traffic-oVbn3HeLDA0.webm) (this GIF is shared under
+the same licence); Taiwan clip by Saimmx,
+[CC0](https://commons.wikimedia.org/wiki/File:20260720_183051_Xuetian_Road_Level_Crossing.webm). The scored clip is
+Bangkok at night (720p, 10 FPS, 65 s, far bikes down to 13 px): [full video](outputs/bangkok_night_720p10_final.mp4).*
 
 ## Results
 
