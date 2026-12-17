@@ -91,6 +91,11 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override tracker Params, e.g. max_coast=10")
     args = ap.parse_args()
+    if not Path(args.video).is_file():
+        ap.error(f"video not found: {args.video} (see 'How to run' in README.md for where to get it)")
+    for w in args.weights.split(","):            # a bare name like yolo11s.pt is downloaded by ultralytics
+        if Path(w).parent != Path(".") and not Path(w).is_file():
+            ap.error(f"weights not found: {w} (the default weights/yolo11s_visdrone.pt comes with the repository)")
     if args.street and len(args.weights.split(",")) == 1:   # add a street-view (COCO) detector unless one is given
         args.weights += ",yolo11s.pt"
 
@@ -107,7 +112,8 @@ def main():
                             zoom=args.zoom)
 
     cap = cv2.VideoCapture(args.video)
-    assert cap.isOpened(), f"cannot open {args.video}"
+    if not cap.isOpened():
+        ap.error(f"cannot read video {args.video}")
     W, H = int(cap.get(3)), int(cap.get(4))
     fps = cap.get(cv2.CAP_PROP_FPS) or 10               # sampled to 10 FPS by timestamp (source_frame)
     if H > 720:                                         # tracker pixel thresholds are tuned for 720p
